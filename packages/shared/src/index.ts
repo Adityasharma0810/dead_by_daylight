@@ -1,5 +1,9 @@
+import type { Killer, Phase } from './match.js'
+export * from './match.js'
+export * from './world.js'
+
 /** Public contract. Never place credentials or server code in this package. */
-export const PROTOCOL = 2
+export const PROTOCOL = 3
 export const ROOM = 'nightfall'
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
@@ -28,12 +32,17 @@ export interface Player {
   role: Role
   connected: boolean
   ready: boolean
+  loaded: boolean
 }
 
 export interface Lobby {
   host: string
   protected: boolean
-  phase: 'lobby' | 'briefing'
+  phase: Phase
+  killer: Killer
+  minutes: number
+  layout: number
+  results: string
   players: Record<string, Player>
 }
 
@@ -42,6 +51,13 @@ export const messages = {
   assign: 'assign',
   start: 'start',
   returnToLobby: 'returnToLobby',
+  configure: 'configure',
+  loaded: 'loaded',
+  move: 'move',
+  action: 'action',
+  frame: 'frame',
+  sound: 'sound',
+  result: 'result',
 } as const
 
 export function canStartMatch(players: readonly { connected: boolean, ready: boolean, role: string }[]) {
