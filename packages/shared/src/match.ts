@@ -33,6 +33,7 @@ export interface Actor extends Point {
 }
 export type Winner = 'killer' | 'survivors'
 export interface Frame {
+  tick?: number
   actors: Actor[]; relays: number[]; used: number[]; open: number[]; traps: Point[]
   required: number; quota: number; remaining: number; countdown: number
   paused: boolean; terror: number; chase: boolean; escaped: number

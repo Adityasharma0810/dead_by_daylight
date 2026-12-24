@@ -142,7 +142,7 @@ export class PrivateRoom extends Room<{ state: InstanceType<typeof Party> }> {
     if (!match.countdown) this.state.phase = 'playing'
     if (Math.floor(this.ticks/2) !== Math.floor(previous/2)) {
       for (const client of this.clients) {
-        if (match.actors.has(client.sessionId)) client.send(messages.frame,match.frame(client.sessionId))
+        if (match.actors.has(client.sessionId)) client.send(messages.frame,{...match.frame(client.sessionId),tick:this.ticks})
       }
     }
   }

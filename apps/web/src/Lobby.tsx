@@ -1,11 +1,10 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Copy, Crown, LockKeyhole, LogOut, Play, Radio, Skull, UserRound, UserRoundPlus, Eye, Zap, Ghost, Crosshair } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Crown, LockKeyhole, LogOut, Play, Radio, Skull, UserRound, UserRoundPlus } from 'lucide-react'
 import { MIN_PLAYERS, MAX_PLAYERS, canStartMatch, messages, killers, durations, layouts, type Killer, type Player, type Result } from '@nightfall/shared'
 import { leave, send, useNetwork } from './network'
 import { startAudio } from './game/sound'
 
 const Hunt = lazy(() => import('./game/Hunt'))
-const symbols = {warden:Eye, riven:Zap, trapper:Crosshair, veil:Ghost}
 
 class GameBoundary extends Component<{children:ReactNode}> {
   override state = {failed:false}
@@ -138,10 +137,9 @@ export function Lobby() {
   <aside className="loadout reveal">
     <h3>Killer ability</h3>
     <div className="hunter-options">{(Object.keys(killers) as Killer[]).map(k=>{
-      const Icon=symbols[k]
       return <button key={k} aria-pressed={lobby.killer===k} disabled={reconnecting||(!host&&me.role!=='killer')}
         onClick={()=>{if(lobby.killer!==k)send('configure',{killer:k})}}>
-        <Icon size={19}/>{killers[k].name}</button>
+        <img src={'/models/'+k+'.webp'} alt="" draggable="false"/><span>{killers[k].name}</span></button>
     })}</div>
     <h4>{type.skill}<span>{type.cooldown}s cooldown</span></h4>
     <p>{type.description}</p>

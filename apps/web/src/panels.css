@@ -151,7 +151,7 @@ output { min-width: 50px; text-align: right; font-size: 13px; }
 .lobby-wrap { display: flex; justify-content: space-between; align-items: center; gap: 40px; width: 100%; }
 .loadout { width: min(398px,100%); border-top: 2px solid #bb372a; padding: 25px; background: #070d11e3; box-shadow: 0 15px 80px #0009; }
 .loadout h3:first-child { margin-top: 0; }
-.hunter-options { display: grid; grid-template-columns: 1fr 1.18fr; gap: 6px; }
+.hunter-options { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .variants { display: flex; gap: 6px; }
 .loadout button {
   display: flex; gap: 6px; align-items: center; border: var(--rule); padding: 12px 9px;
@@ -160,6 +160,21 @@ output { min-width: 50px; text-align: right; font-size: 13px; }
 .loadout button:disabled { cursor: default; opacity: .8; }
 .loadout button:enabled:hover { background: #ffffff20; }
 .loadout button[aria-pressed=true] { background: #8a2119a6; border-color: #e55a4e; opacity: 1; }
+.hunter-options button {
+  position: relative; overflow: hidden; padding: 0; min-height: 78px;
+  background: radial-gradient(ellipse at 72% 42%, #42525b90, #171e24a1 62%);
+}
+.hunter-options img {
+  position: absolute; right: -3%; top: 3%; width: 52%; height: 102%; object-fit: contain; object-position: right bottom;
+  filter: saturate(.68); transition: transform .24s,filter .2s;
+}
+.hunter-options button:is([aria-pressed=true],:enabled:hover) img { transform: scale(1.06); filter: none; }
+.hunter-options button span {
+  display: flex; align-items: flex-end; position: absolute; inset: 0;
+  padding: 9px 33% 9px 9px; font: 600 17px/1.05 var(--condensed); letter-spacing: .02em; text-shadow: 0 1px 4px black;
+  background: linear-gradient(0deg,#05090df0,transparent 67%);
+}
+.hunter-options button[aria-pressed=true] span { background: linear-gradient(0deg,#671e19,transparent 70%); }
 .variants button { flex: 1; justify-content: center; font-size: 16px; letter-spacing: .03em; }
 .loadout h4 { font-size: 14px; font-weight: 550; margin: 18px 0 0; }
 .loadout h4 span { float: right; color: #edb19f; font-size: 12px; }
