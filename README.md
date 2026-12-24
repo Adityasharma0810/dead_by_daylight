@@ -2,7 +2,7 @@
 
 An original, browser-based survival horror project for one killer and up to five survivors. The first location is The Abandoned Sanatorium.
 
-**v0.1.0 · Private lobby preview.** The host can start with 2–6 players once everyone is connected and ready. The server takes one killer and one to five survivors into a shared match briefing. This preview ends there. The 3D world, movement and combat are still in development.
+**v0.2.0 · Playable multiplayer alpha.** Gather 2–6 friends in a private room, choose one of four killers and play a full timed round in the sanatorium. The server decides movement, hits, progress and results. The map and animated characters use first-pass art. The game requires a desktop browser with WebGL 2 and a mouse and keyboard.
 
 ![The running NIGHTFALL main menu](docs/menu.jpg)
 
@@ -26,18 +26,50 @@ The development command watches the shared package, the server and the frontend.
 Invoke-RestMethod 'http://127.0.0.1:2567/health'
 ```
 
-Expect service `nightfall`, status `online` and protocol `2`. If the indicator stays offline, check that the server process is running, ports 2567 and 5173 are free, and the browser origin is allowed. The frontend retries while its menu is visible. A localhost link only works on the machine running the project.
+Expect service `nightfall`, status `online` and protocol `3`. If the indicator stays offline, check that the server process is running, ports 2567 and 5173 are free, and the browser origin is allowed. The frontend retries while its menu is visible. A localhost link only works on the machine running the project. Run tests and builds outside of live development matches because rebuilding shared code can restart the development server.
 
 ## Try 2–6 players
 
 1. Choose **Play → Create private room**. Enter a name and, optionally, a 4–8 digit PIN. Press **Create room**.
 2. Copy the eight-character room code. Open the same frontend URL in one to five more tabs. Choose **Play → Join private room**. Use a different name in each tab. Enter the code and the PIN if one was set.
-3. The creator is the first host and killer. The host can choose a different killer. A role change clears all ready flags.
+3. The creator is the first host and killer. The host can assign the role to someone else, choose a 6, 9 or 12 minute round and switch between **Night shift** (alternating doors open) and **Lockdown** (doors closed). The killer or host chooses the power. Changes clear ready flags.
 4. Click **Ready** in each tab. Once at least two players have joined and everyone is ready, the host can click **Start match**. Empty slots do not count. A disconnected player must reconnect and ready up again or let their seat expire.
-5. Check each player's role in the briefing. The host can select **Back to lobby** to reset readiness. If anyone leaves or disconnects during the briefing, the room also returns to the lobby.
-6. Use **Leave room** on the host to transfer ownership immediately. Closing a tab without leaving reserves its seat for 30 seconds first.
+5. Everyone clicks **Enter grounds** after the briefing. The three-second countdown begins when all the clients have loaded their assets. During the briefing the host can return everyone to the lobby. Dropping out before the countdown also resets the lobby.
+6. Click in the scene for mouse look. If the browser denies pointer lock, drag to turn. Esc releases the pointer and opens settings. **The match continues while options are open.** If your browser loses focus, choose Resume.
+7. During play, a network drop pauses the round and holds that player's seat for 30 seconds. An explicit **Leave room** frees the seat immediately. If the killer leaves or expires, survivors win. If the host leaves, another member becomes host. Only the host returns everyone to the same room after the results.
 
 The code is an invitation. Anyone with it can join an open seat unless the host sets a PIN. Share the PIN separately and never reuse a personal password. Names do not authenticate people. A PIN is held in server memory and excluded from synchronized state. A short-lived reconnection ticket stays in tab storage. Display name and preferences stay in local browser storage.
+
+## Playing a round
+
+Both roles use WASD, Shift to sprint, E to interact and Tab to hold up the map. Choose Settings → Customize controls to rebind actions. Try Low with shadows off on slower devices.
+
+**Survivors** start in the courtyard. Toggle crouch with Ctrl for quiet movement and toggle the flashlight with F. Tap E to open or close a door, hide in a locker or climb out. Hold E at gold relay locations on the map, then hold E at the south service gate for 2.5 seconds to escape. Relay progress persists if interrupted. Green squares are one-use medical cabinets. Hold E for three seconds to heal there or to rescue a downed friend. Two hits down a survivor. A teammate has 28 seconds to rescue them while at least one survivor is still standing.
+
+| Party size | Survivors | Relays required out of six | Escapes needed |
+| --- | --- | --- | --- |
+| 2 | 1 | 2 | 1 |
+| 3 | 2 | 2 | 1 |
+| 4 | 3 | 3 | 2 |
+| 5 | 4 | 3 | 2 |
+| 6 | 5 | 4 | 3 |
+
+The round ends when the clock runs out or nobody else can escape. If at least half of the original survivors escaped, their team wins. Otherwise the killer wins. Escaped and eliminated players can watch teammates while the round continues.
+
+**The killer** starts inside facing the central hall. Left-click to strike within 2.45 m with a clear line of sight. Tap E to search a locker or operate a door. Right-click to use the selected power.
+
+| Killer | Power | Cooldown |
+| --- | --- | --- |
+| The Warden | Death knell reveals survivors outside lockers within 28 m for 5 seconds. Follow the eye markers or hold Tab. | 22 s |
+| The Riven | Blood rush accelerates movement for 4 seconds without draining stamina. | 19 s |
+| The Groundskeeper | Briar wire places a snare underfoot. Maintain up to three. A catch slows and reveals a survivor for 6 seconds. | 13 s |
+| The Veil | Hush suppresses the warning heartbeat and conceals the killer beyond 4 m for 8 seconds. Attacking ends it early. | 26 s |
+
+### In-game views
+
+![Survivor entering reception](docs/survivor.png)
+
+![First-person view of the central hall](docs/killer.png)
 
 ## Checks
 
@@ -47,12 +79,14 @@ From the repository root, run
 npm.cmd run typecheck
 npm.cmd run build
 npm.cmd test
+npm.cmd run test:escape
 npm.cmd run test:expiry
 $env:TEST_BROWSER = 'chrome'
 npm.cmd run test:e2e
 ```
 
 - The server suite opens real WebSocket connections on a random local port. Logs include expected errors for invalid names, versions, PINs and room access. Read the final pass and fail counts.
+- The escape test drives a survivor from spawn to two relays and the exit using only normal client messages. It checks results and starts a second briefing. Allow about 40 seconds.
 - The expiry test uses a real 30-second reservation and exercises shutdown with a client connected.
 - Browser tests build the client separately into `apps/web/dist-test`, use ports 2678 and 4174, and open up to seven independent browser contexts. Close other processes using those ports before running the suite.
 - Use `$env:TEST_BROWSER = 'msedge'` for installed Edge. For a fresh Playwright-managed engine, run `npx.cmd playwright install chromium --only-shell` and set `$env:TEST_BROWSER = 'chromium'`. For Firefox, run `npx.cmd playwright install firefox` and set `$env:TEST_BROWSER = 'firefox'`. Repeat `npm.cmd run test:e2e` for each engine. These downloads are only for development tests.
@@ -65,8 +99,13 @@ npm.cmd run test:e2e
 | `apps/web/src/App.tsx`, `Menu.tsx`, `Panels.tsx` | React menu, forms, settings, help and credits |
 | `apps/web/src/Atmosphere.tsx`, `preferences.ts` | Original storm loop, 30 Hz rain and embers, saved Zustand settings |
 | `apps/web/src/network.ts`, `Lobby.tsx` | Colyseus SDK, health and protocol checks, reconnection, snapshots and six slots |
+| `apps/web/src/game/Hunt.tsx`, `controls.ts`, `sound.ts` | Loading, HUD, map, pause, input, spatial effects and chase mix |
+| `apps/web/src/game/Stage.tsx`, `scenery.ts` | Three.js camera, animation, render loop, weather, PBR scenery and lighting |
+| `apps/web/tools/build-cast.mjs`, `apps/web/public/` | Character generator and shipped assets |
 | `apps/server/src/index.ts`, `server.ts` | Node entry point, Colyseus router, origin checks, message limits and WebSocket transport |
 | `apps/server/src/PrivateRoom.ts` | Authoritative room membership, PIN validation, role changes, readiness and host migration |
+| `apps/server/src/Match.ts`, `Physics.ts` | Fixed-step game rules, ability cooldowns, visibility filtering and Rapier collisions |
+| `packages/shared/src/match.ts`, `world.ts` | Input and snapshot types, killer definitions, locations, collision and sight geometry |
 | `packages/shared/src/index.ts` | Versioned TypeScript contract, validation rules and public constants |
 | `tests/`, `playwright.config.ts` | Server and browser integration tests |
 | `vercel.json`, `render.yaml` | Separate hosting configurations using the same repository root |
@@ -75,7 +114,9 @@ The root lockfile pins the React 19, Vite 8, Zustand 5, TypeScript 7 and Colyseu
 
 ### Network boundaries
 
-The server generates live-room codes with Node's random integer API and checks for collisions. Public joins are disabled. It accepts create, join-by-ID and reconnect requests. The server caps rooms at six seats and limits WebSocket messages to 12 per client per second with a 4 KiB payload ceiling. A service-wide ceiling of 120 matchmaking requests per minute is sized for a small friend group. Add dedicated per-client abuse controls before wider distribution.
+The server generates live-room codes with Node's random integer API and checks for collisions. Public joins are disabled. It accepts create, join-by-ID and reconnect requests. The server caps rooms at six seats and limits WebSocket messages to 50 per client per second with a 4 KiB payload ceiling. A service-wide ceiling of 120 matchmaking requests per minute is sized for a small friend group. Add dedicated per-client abuse controls before wider distribution.
+
+During play the client sends direction, yaw and key states plus discrete action requests. The server expires stale movement after 450 ms, simulates at 30 Hz, and sends filtered snapshots at 15 Hz over Colyseus. Clients smooth transforms between updates. Hit detection uses server time. High latency can delay movement and strikes. This alpha has no rollback or lag compensation.
 
 Clients request a ready state for themselves or a killer reassignment. The server checks payloads and host identity, updates a Colyseus schema, and replicates changes. Reload and temporary network recovery use [Colyseus reconnection](https://docs.colyseus.io/room/reconnection). Rooms are ephemeral and bound to **one Node process**. A restart, deploy or sleep clears them. Do not scale to multiple instances without a shared driver, presence service and a routing plan.
 
@@ -91,11 +132,11 @@ Copy an app's `.env.example` to `.env` in that same app only if overriding defau
 | `HOST` | Server | Local default `127.0.0.1`. Use `0.0.0.0` on Render. |
 | `PORT` | Server | Local default 2567. Render supplies the production port. |
 
-## Hosting the lobby
+## Hosting the game
 
-These are deployment instructions. The repository ships without live service URLs, account credentials or a GitHub remote.
+These steps require access to the hosting accounts. Keep credentials out of the repository and all Vite variables.
 
-1. **GitHub** — Create an empty private repository, add it as `origin` and push `main`. Import that repository into Vercel and Render. Both platforms need the **repository root** so the shared package and lockfile are available.
+1. **GitHub** — Import [the project](https://github.com/Adityasharma0810/dead_by_daylight) into Vercel and Render from `main`. Both platforms need the **repository root** so the shared package and lockfile are available.
 2. **Vercel** — Choose the project name and note its production origin, such as `https://your-project.vercel.app`. Use the Other preset. [Build overrides](https://vercel.com/docs/builds/configure-a-build) in `vercel.json` install with `npm ci --include=dev`, run `npm run build:web` and publish only `apps/web/dist`.
 3. **Render** — Use [Blueprint](https://render.com/docs/blueprint-spec) with `render.yaml` or a single Node Web Service. Enter the Vercel origin for `WEB_ORIGINS`. Use `npm ci --include=dev && npm run build:server`, start with `npm start` and set the health check to `/health`. The server [binds the assigned port](https://render.com/docs/web-services#port-binding). Verify that `https://your-service.onrender.com/health` returns the expected JSON.
 4. **Connect** — Set Vercel's `VITE_GAME_SERVER_URL` to the Render HTTPS origin, then rebuild the frontend. The SDK uses HTTPS for seat reservations and [WSS for the live connection](https://render.com/docs/websocket). Add any additional trusted Vercel origins explicitly on Render.
@@ -108,11 +149,11 @@ These are deployment instructions. The repository ships without live service URL
 | Phase | Status and next check |
 | --- | --- |
 | 1 · Foundation | Implemented. Build both apps and verify real browser-to-server communication. |
-| 2 · Lobby | The host can launch a briefing for 2–6 ready players. Next add match configuration, map selection and the transition from briefing to the loaded 3D map. |
-| 3 · Environment | Build The Abandoned Sanatorium with Three.js, React Three Fiber, Drei and Rapier. Measure rendering and load times on target laptops. |
-| 4 · Characters | Add licensed rigged GLBs, animations, cameras, configurable controls and synchronized movement. Test prediction and collision under latency. |
-| 5 · Gameplay | Implement the hunt, objectives, rescues, escape and results. Validate movement, hits, cooldowns and outcomes on the server. |
-| 6 · Audio and polish | Add positional effects, chase audio and graphics presets for the 3D scene. Current effects presets affect the menu only. |
+| 2 · Lobby | 2–6 ready players, killer assignment, duration and map variant, briefing, asset barrier and countdown. |
+| 3 · Environment | One interconnected map with two initial door layouts, forest, hospital and basement. Improve prop detail and profile on target laptops. |
+| 4 · Characters | Original temporary rigged GLBs, two camera modes, rebindable controls and synchronized movement. Refine rigs, materials and animation. |
+| 5 · Gameplay | Four killer powers, relay and gate objectives, downing, rescue, elimination, results and rematches. Balance after group playtests. |
+| 6 · Audio and polish | Positional effects, ambience, chase audio, HUD, four graphics presets. Test on more devices and GPUs. |
 | 7 · Deployment | Publish, test six remote players and measure real-world performance. |
 
 See [artwork and replacement notes](docs/artwork.md) for the original image prompt, audio treatment, approved asset formats and loading plan. Vite emits third-party notices in `apps/web/dist/licenses.md`.

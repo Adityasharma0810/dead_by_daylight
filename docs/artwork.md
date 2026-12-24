@@ -1,6 +1,6 @@
 # The Abandoned Sanatorium
 
-The built-in OpenAI image generation tool produced the original title plate. The frontend loads `apps/web/public/media/sanatorium.webp` directly at `/media/sanatorium.webp`. It is a compressed 16:9 background, separate from the planned 3D environment.
+The built-in OpenAI image generation tool produced the original title plate. The frontend loads `apps/web/public/media/sanatorium.webp` directly at `/media/sanatorium.webp`. It is a compressed 16:9 background, separate from the playable 3D environment.
 
 ## Generation prompt
 
@@ -16,4 +16,25 @@ Use only original material or assets licensed for modification, game use and web
 
 - For new title art export a landscape WebP in sRGB. Preserve the dark left side and check the crop on portrait screens. Replace the file here or update the preload in `index.html` and the background rule together.
 - Sound generated the original storm ambience. The 30-second MP3 in `apps/web/public/media/storm.mp3` uses the field recording with a loop crossfade and 11 dB gain. Keep masters out of the public directory. Load the loop with an HTML audio element after user interaction.
-- For later 3D phases, export glTF 2.0 binary in meters to `apps/web/public/models/`. Use consistent pivot points, named clips and skeletons, packed PBR maps, KTX2 textures and LODs. Load through Drei's useGLTF with matching compression decoders. Use separate simplified colliders and share their dimensions with server validation. No playable map, models or temporary character meshes ship in this build.
+- Sound also generated the pursuit music, pulse, footsteps, switch, impact, injury, power, relay and door audio. The browser decodes local MP3 files from `apps/web/public/media/` via Web Audio on entry. Use the exact filenames in `src/game/sound.ts`. Keep effects short with no leading silence and check seams on looping files. Positional cues use distance and stereo pan. Use only original or redistribution-cleared replacements.
+
+## Temporary character art
+
+All five skeletal models are original, early production placeholders. The cast generator is `apps/web/tools/build-cast.mjs`. Run `node apps/web/tools/build-cast.mjs` from the root to rebuild the bundled meshes and clips. This overwrites the five generated GLBs. Disable or update that script before switching to hand-authored models.
+
+1. Put self-contained binary glTF 2.0 files in `apps/web/public/models/`. Use the names `survivor.glb`, `warden.glb`, `riven.glb`, `trapper.glb` and `veil.glb`. Stage loads the survivor and current killer through Drei's useGLTF, clones their rigs with SkeletonUtils and runs an AnimationMixer per actor.
+2. Author in meters, Y up, facing negative Z, origin between feet at ground level. A standing survivor is about 1.84 m tall. Stage scales killers by 1.11. Use a skinned mesh and in-place clips named Idle, Walk, Run, Crouch, Attack, Hit, Interact, Down and Escape. Keep root translation horizontal motion out of the clips. Movement comes from the server.
+3. The temporary outfits use vertex color, a shared worn surface and a tint per survivor. Remove that override in `makeFigure` in `Stage.tsx` when supplying new PBR materials. Update the first-person weapon in the same module separately. Check transitions, silhouette, camera clearance, floor contact and memory with six players.
+
+## Environment
+
+Original scenery geometry is created in `apps/web/src/game/scenery.ts`. Map coordinates, sizes and interactable IDs come from `packages/shared/src/world.ts`. Update that file first when moving props so the server colliders, sight tests, map overlay and artwork stay aligned. Server collision follows the horizontal footprint and the ramps use a shared height function.
+
+These material sets are from [Poly Haven under CC0](https://polyhaven.com/license). The game uses compressed WebP derivatives of the base color, OpenGL normals and packed occlusion, roughness and metallic channels. Replace all three files together in `apps/web/public/materials/`, keeping the suffixes `-Diffuse.webp`, `-nor_gl.webp` and `-arm.webp`. The `maps` list in `scenery.ts` is loaded through Drei's useTexture. Color maps are sRGB. Data maps remain linear.
+
+- [Blue plaster weathered](https://polyhaven.com/a/blue_plaster_weathered)
+- [Floor tiles 04](https://polyhaven.com/a/floor_tiles_04)
+- [Forest floor](https://polyhaven.com/a/forest_floor)
+- [Rusty metal 02](https://polyhaven.com/a/rusty_metal_02)
+- [Worn brick wall](https://polyhaven.com/a/worn_brick_wall)
+- [Damaged plaster](https://polyhaven.com/a/damaged_plaster)
