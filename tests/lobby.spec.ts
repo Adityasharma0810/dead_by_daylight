@@ -51,6 +51,34 @@ test('small screen and local input errors', async ({page}) => {
   await expect(page.getByRole('alert')).toContainText('Room not found')
 })
 
+test('an interrupted socket rejoins and the new ticket survives a reload', async ({page}) => {
+  // Record a real browser socket, then close it without sending a lobby leave.
+  const socket = page.waitForEvent('websocket')
+  await page.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols)
+        window.addEventListener('disconnect-test', () => this.close(), {once: true})
+      }
+    }
+  })
+  await open(page)
+  await submit(page, 'Talia', '')
+  await socket
+  const code = await page.getByTestId('code').innerText()
+  await button(page, 'Ready').click()
+  await expect(page.getByText(/1 of 1 ready/)).toBeVisible()
+  const retry = page.waitForEvent('websocket')
+  await page.evaluate(() => window.dispatchEvent(new Event('disconnect-test')))
+  await retry
+  await expect(page.getByText(/0 of 1 ready/)).toBeVisible()
+  await expect(button(page, 'Ready')).toBeEnabled()
+  await page.reload()
+  await expect(page.getByTestId('code')).toHaveText(code)
+  await expect(page.getByText('1 / 6')).toBeVisible()
+  await button(page, 'Leave room').click()
+})
+
 test('six pages share a PIN-protected room, roles and readiness, then transfer ownership', async ({browser}) => {
   // Each page has its own cookie jar, storage and network connection.
   const pages = await Promise.all(Array.from({length: 7}, () => browser.newPage()))
