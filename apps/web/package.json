@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --strictPort",
+    "dev:vercel": "vite --bypass-lock",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --strictPort"
   },

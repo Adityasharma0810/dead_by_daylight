@@ -22,16 +22,15 @@ interface Network {
 interface WireState { toJSON(): Lobby }
 type LiveRoom = Room<unknown, WireState>
 const tokenKey = 'nightfall.reconnect'
-const defaultUrl = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:2567' : ''
 
 function serverUrl() {
-  const url = new URL(import.meta.env.VITE_GAME_SERVER_URL || defaultUrl)
+  const url = new URL(import.meta.env.VITE_GAME_SERVER_URL || '/api', location.origin)
   if (url.protocol === 'wss:') url.protocol = 'https:'
   if (url.protocol === 'ws:') url.protocol = 'http:'
   if (url.protocol !== 'https:' && (location.protocol === 'https:' || url.protocol !== 'http:')) {
     throw new Error('Use a secure game server URL.')
   }
-  return url.origin
+  return url.origin + url.pathname.replace(/\/+$/, '')
 }
 
 export const useNetwork = create<Network>(() => ({

@@ -96,6 +96,27 @@ npm.cmd run test:e2e
 - Use `$env:TEST_BROWSER = 'msedge'` for installed Edge. For a fresh Playwright-managed engine, run `npx.cmd playwright install chromium --only-shell` and set `$env:TEST_BROWSER = 'chromium'`. For Firefox, run `npx.cmd playwright install firefox` and set `$env:TEST_BROWSER = 'firefox'`. Repeat `npm.cmd run test:e2e` for each engine. These downloads are only for development tests.
 - To run the compiled apps manually, use `npm.cmd run build`, then `npm.cmd start` in one terminal and `npm.cmd run preview -w @nightfall/web` in a second terminal. Visit [localhost:4173](http://localhost:4173).
 
+### Test Vercel Services on Windows
+
+After `npm.cmd ci` at the repository root, start both services without logging in or linking a project.
+
+```powershell
+npm.cmd run build:shared
+npx.cmd --yes vercel@69.10.0 dev --local --listen 127.0.0.1:3000
+```
+
+Open [the local site](http://127.0.0.1:3000). By default the Node development entry point starts a real Colyseus room host on an available loopback port. Leave `GAME_SERVER_URL` and `VITE_GAME_SERVER_URL` unset for this test. To use another local port, include that browser origin in `WEB_ORIGINS`.
+
+Run the following in a second PowerShell window at the repository root. The test uses the running Vercel preview and installed Chrome. Stop the preview with Ctrl+C when done.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:3000/api/health'
+$env:TEST_SERVICES = '1'
+$env:TEST_BROWSER = 'chrome'
+npx.cmd playwright test
+Remove-Item Env:TEST_SERVICES
+```
+
 ## Project structure
 
 | Path | Responsibility |
@@ -109,6 +130,7 @@ npm.cmd run test:e2e
 | `apps/web/src/game/scenery.ts`, `lighting.ts` | PBR environment, ambient shading, wet tiles and instanced lighting effects |
 | `apps/web/tools/build-cast.mjs`, `apps/web/public/` | Character generator and shipped assets |
 | `apps/server/src/index.ts`, `server.ts` | Node entry point, Colyseus router, origin checks, message limits and WebSocket transport |
+| `apps/server/src/vercel.ts`, `vercel-dev.ts` | Vercel HTTP service and its local development entry point |
 | `apps/server/src/PrivateRoom.ts` | Authoritative room membership, PIN validation, role changes, readiness and host migration |
 | `apps/server/src/Match.ts`, `Physics.ts` | Fixed-step game rules, ability cooldowns, visibility filtering and Rapier collisions |
 | `packages/shared/src/match.ts`, `world.ts` | Input and snapshot types, killer definitions, locations, collision and sight geometry |
@@ -132,7 +154,8 @@ Copy an app's `.env.example` to `.env` in that same app only if overriding defau
 
 | Variable | Where | Value |
 | --- | --- | --- |
-| `VITE_GAME_SERVER_URL` | Web, at build time | Local default `http://127.0.0.1:2567`. Set the public HTTPS origin of the game server for hosting. No path, credentials or secrets. |
+| `GAME_SERVER_URL` | Vercel Node service, at runtime | Set to the Render HTTPS origin, e.g. `https://your-service.onrender.com`. Use only the origin, without credentials, paths or query strings. |
+| `VITE_GAME_SERVER_URL` | Web, at build time | Leave **unset** on Vercel. Only set for a standalone build that intentionally bypasses the API. The default is the site's own `/api`. |
 | `WEB_ORIGINS` | Server | Comma-separated exact frontend origins including scheme and any nonstandard port. Required in production. |
 | `NODE_ENV` | Server | Use `production` on Render. |
 | `HOST` | Server | Local default `127.0.0.1`. Use `0.0.0.0` on Render. |
@@ -140,13 +163,23 @@ Copy an app's `.env.example` to `.env` in that same app only if overriding defau
 
 ## Hosting the game
 
-These steps require access to the hosting accounts. Keep credentials out of the repository and all Vite variables.
+One [Vercel Services project](https://vercel.com/docs/services) serves the site and matchmaking API. One Render process owns the live rooms. Players only need the Vercel URL and a browser.
+
+| Browser request | Destination |
+| --- | --- |
+| `GET /api/health` | Vercel `server` checks Render's `/health` |
+| `POST /api/matchmake/{create,joinById,reconnect}/...` | Vercel `server` forwards the reservation to Render's `/matchmake/...` |
+| All remaining `/api/*` requests | Vercel `server` rejects unsupported routes or methods |
+| Other paths | Vercel `web` serves Vite's static build |
+| Gameplay and live state updates | Colyseus opens a secure WebSocket directly to the Render host returned in the reservation |
+
+Both Vercel services are public. There are no [internal bindings](https://vercel.com/docs/services/bindings) because the static client runs in the browser and Render is external. The [WebSocket lifetime and instance routing on Vercel](https://vercel.com/docs/functions/websockets) make a single persistent host useful for these in-memory rooms. The Vercel API stores no room state. Keep credentials out of the repository and all Vite variables.
 
 1. **GitHub** — Import [the project](https://github.com/Adityasharma0810/dead_by_daylight) into Vercel and Render from `main`. Both platforms need the **repository root** so the shared package and lockfile are available.
-2. **Vercel** — [Open New Project](https://vercel.com/new), select `Adityasharma0810/dead_by_daylight`, keep the root directory at `./` and use the Other preset. Deploy once to get the actual production origin, such as `https://your-project.vercel.app`. The menu will show Server offline until step 4. [Build overrides](https://vercel.com/docs/builds/configure-a-build) in `vercel.json` install with `npm ci --include=dev`, run `npm run build:web` and publish only `apps/web/dist`.
+2. **Vercel** — [Open New Project](https://vercel.com/new), import `Adityasharma0810/dead_by_daylight`, keep the root at `./` and use the checked-in `vercel.json`. Leave project-wide build overrides disabled. Vercel should detect `web` (Vite) and `server` (Node). Each service builds from its own app directory using the root npm workspace. Deploy once to obtain the production origin, such as `https://your-project.vercel.app`. Until step 4, `/api/health` returns 503 and the menu shows Server offline.
 3. **Render** — [Open this repository's Render Blueprint](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FAdityasharma0810%2Fdead_by_daylight). Enter the production Vercel origin for `WEB_ORIGINS`, review the free web service and deploy. The [Blueprint](https://render.com/docs/blueprint-spec) in `render.yaml` builds with `npm ci --include=dev && npm run build:server`, starts with `npm start` and checks `/health`. The server [binds the assigned port](https://render.com/docs/web-services#port-binding). Verify that `https://your-service.onrender.com/health` returns the expected JSON.
-4. **Connect** — Set Vercel's `VITE_GAME_SERVER_URL` to the Render HTTPS origin, then rebuild the frontend. The SDK uses HTTPS for seat reservations and [WSS for the live connection](https://render.com/docs/websocket). Add any additional trusted Vercel origins explicitly on Render.
-5. **Verify** — Visit the public HTTPS frontend on separate networks. Confirm the health indicator, a successful WSS connection in developer tools, the six-player workflow above and reconnect behavior. Measure latency from each city. Local browser tests cannot establish public performance.
+4. **Connect** — Under Vercel → Settings → Environment Variables, set `GAME_SERVER_URL` for Production to the Render HTTPS origin. Remove any old `VITE_GAME_SERVER_URL` override, then [redeploy](https://vercel.com/docs/environment-variables/managing-environment-variables). Add any additional trusted frontend origins explicitly on Render.
+5. **Verify** — Check that `https://your-project.vercel.app/api/health` returns the same online status and protocol as Render. Create a private room and join from a second browser. In developer tools, confirm that seat requests go to the Vercel domain and the [WebSocket](https://render.com/docs/websocket) connects to the Render domain. Test six players and reconnection from separate networks. Local browser tests cannot establish public performance.
 
 [Render's free web services](https://render.com/docs/free) can sleep after 15 minutes without inbound traffic. Waking can take about a minute. If the first connection times out, wait for the online indicator and retry. Use an always-on instance for uninterrupted sessions.
 
