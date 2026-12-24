@@ -6,7 +6,8 @@
       "runtime": "node",
       "entrypoint": "src/vercel.ts",
       "devCommand": "npm run dev:vercel",
-      "buildCommand": "npm run build -w @nightfall/shared && npm run build -w @nightfall/server"
+      "buildCommand": "npm run build -w @nightfall/shared && npm run build -w @nightfall/server -- --noEmit",
+      "outputDirectory": "."
     },
     "web": {
       "root": "apps/web",

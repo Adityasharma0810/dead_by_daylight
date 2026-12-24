@@ -161,6 +161,12 @@ Copy an app's `.env.example` to `.env` in that same app only if overriding defau
 | `HOST` | Server | Local default `127.0.0.1`. Use `0.0.0.0` on Render. |
 | `PORT` | Server | Local default 2567. Render supplies the production port. |
 
+### Verify the production API bundle
+
+Only Render runs `apps/server/dist/index.js`. Vercel type-checks the server with `--noEmit` and bundles `src/vercel.ts` directly. Keep the Vercel server output directory at `.` so a previous Render build in `dist` cannot replace the HTTP handler.
+
+After a local `vercel build --prod` in a linked project, run `node --test tests/vercel-output.mjs` to check the packaged handler without contacting Render.
+
 ## Hosting the game
 
 One [Vercel Services project](https://vercel.com/docs/services) serves the site and matchmaking API. One Render process owns the live rooms. Players only need the Vercel URL and a browser.
