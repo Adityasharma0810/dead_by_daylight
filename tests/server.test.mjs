@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { ColyseusSDK } from '@colyseus/sdk'
+import { createGameServer } from '../apps/server/dist/server.js'
+import { MAX_PLAYERS, PROTOCOL, ROOM, messages, validCode } from '@nightfall/shared'
+
+const origin = 'https://nightfall.example'
+const server = createGameServer([origin])
+let url
+let sdk
+before(async () => {
+  await server.listen(0, '127.0.0.1')
+  url = 'http://127.0.0.1:' + server.transport.server.address().port
+  sdk = new ColyseusSDK(url)
+})
+after(async () => { await server.gracefullyShutdown(false) })
+
+const entry = (name, pin = '') => ({ name, pin, protocol: PROTOCOL })
+async function until(predicate) {
+  for (let i = 0; i < 150; i++) {
+    if (predicate()) return
+    await delay(20)
+  }
+  assert.fail('State did not converge: ' + predicate.toString())
+}
+
+test('HTTP health and browser origin policy', async () => {
+  const response = await fetch(url + '/health', { headers: { origin } })
+  assert.equal(response.headers.get('access-control-allow-origin'), origin)
+  assert.deepEqual(await response.json(), { service: ROOM, protocol: PROTOCOL, status: 'online' })
+  const denied = await fetch(url + '/health', { headers: { origin: 'https://unrelated.example' } })
+  assert.equal(denied.status, 403)
+  await assert.rejects(sdk.join(ROOM, entry('Stranger')))
+})
+
+test('only valid invitations enter, PIN stays out of synchronized state', async t => {
+  await assert.rejects(sdk.create(ROOM, entry('   ')))
+  await assert.rejects(sdk.create(ROOM, entry('Player', 'text')))
+  await assert.rejects(sdk.create(ROOM, { name: 'Player' }))
+  const host = await sdk.create(ROOM, entry('Host', '8907'))
+  t.after(() => host.leave())
+  assert.ok(validCode(host.roomId))
+  await assert.rejects(sdk.joinById(host.roomId, entry('Wrong', '1234')), { code: 403 })
+  await assert.rejects(sdk.joinById(host.roomId, entry(' host ', '8907')), { code: 422 })
+  await until(() => host.state?.players?.size === 1)
+  assert.ok(host.state.protected)
+  assert.ok(!JSON.stringify(host.state.toJSON()).includes('8907'))
+})
+
+test('six sockets converge, the owner controls roles and the seventh is denied', async t => {
+  const clients = []
+  t.after(async () => { await Promise.all(clients.map(room => room.leave())) })
+  const host = await sdk.create(ROOM, entry('Kai'))
+  clients.push(host)
+  await Promise.all(['Remy', 'Sasha', 'Leo', 'Rin', 'Mara'].map(async name => {
+    clients.push(await sdk.joinById(host.roomId, { ...entry(name), role: 'killer', ready: true }))
+  }))
+  await until(() => clients.every(room => room.state?.players?.size === MAX_PLAYERS))
+  await assert.rejects(sdk.joinById(host.roomId, entry('Seven')), /locked/)
+  const guest = clients[1]
+  guest.send(messages.assign, guest.sessionId)
+  guest.send(messages.ready, 'false')
+  host.send(messages.ready, true)
+  await until(() => clients.every(room => room.state.players.get(host.sessionId).ready))
+  for (const room of clients) {
+    assert.equal(room.state.host, host.sessionId)
+    assert.equal(room.state.players.get(host.sessionId).role, 'killer')
+    assert.equal(room.state.players.get(guest.sessionId).ready, false)
+    assert.equal([...room.state.players.values()].filter(p => p.role === 'killer').length, 1)
+  }
+  host.send(messages.assign, guest.sessionId)
+  await until(() => clients.every(room => room.state.players.get(guest.sessionId).role === 'killer'))
+  for (const room of clients) assert.ok([...room.state.players.values()].every(p => !p.ready))
+  await host.leave()
+  await until(() => guest.state.players.size === 5)
+  assert.ok(guest.state.players.has(guest.state.host))
+  assert.notEqual(guest.state.host, host.sessionId)
+})
+
+test('rooms are isolated and a reconnection ticket reclaims a single seat', async t => {
+  const owner = await sdk.create(ROOM, entry('Host'))
+  const other = await sdk.create(ROOM, entry('Other'))
+  t.after(() => owner.leave())
+  t.after(() => other.leave())
+  assert.notEqual(owner.roomId, other.roomId)
+  const guest = await sdk.joinById(owner.roomId, entry('Guest'))
+  guest.reconnection.enabled = false
+  guest.send(messages.ready, true)
+  const seat = () => owner.state?.players?.get(guest.sessionId)
+  await until(() => seat()?.ready)
+  const ticket = guest.reconnectionToken
+  await guest.leave(false)
+  await until(() => seat()?.connected === false)
+  assert.equal(seat().ready, false)
+  assert.equal(other.state.players.size, 1)
+  const resumed = await sdk.reconnect(ticket)
+  t.after(() => resumed.leave())
+  assert.equal(resumed.sessionId, guest.sessionId)
+  await until(() => seat()?.connected)
+  assert.equal(owner.state.players.size, 2)
+  assert.notEqual(resumed.reconnectionToken, ticket)
+})

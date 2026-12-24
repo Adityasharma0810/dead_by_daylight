@@ -1,0 +1,31 @@
+{
+  "name": "nightfall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "npm run build:shared && concurrently -k --names types,server,web \"npm run watch -w @nightfall/shared\" \"npm run dev -w @nightfall/server\" \"npm run dev -w @nightfall/web\"",
+    "build:shared": "npm run build -w @nightfall/shared",
+    "build:web": "npm run build:shared && npm run build -w @nightfall/web",
+    "build:server": "npm run build:shared && npm run build -w @nightfall/server",
+    "build": "npm run build:server && npm run build -w @nightfall/web",
+    "start": "npm run start -w @nightfall/server",
+    "typecheck": "npm run build:shared && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web && tsc --noEmit -p tests",
+    "test": "npm run build:server && node --test tests/*.test.mjs",
+    "test:expiry": "npm run build:server && node --test tests/expiry.mjs",
+    "test:e2e": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "concurrently": "10.1.0",
+    "typescript": "7.1.2"
+  }
+}
