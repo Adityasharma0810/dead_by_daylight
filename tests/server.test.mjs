@@ -17,13 +17,59 @@ before(async () => {
 after(async () => { await server.gracefullyShutdown(false) })
 
 const entry = (name, pin = '') => ({ name, pin, protocol: PROTOCOL })
-async function until(predicate) {
-  for (let i = 0; i < 150; i++) {
+async function until(predicate, timeout = 3000) {
+  for (let i = 0; i < timeout/20; i++) {
     if (predicate()) return
     await delay(20)
   }
   assert.fail('State did not converge: ' + predicate.toString())
 }
+
+test('six real sockets load, enter a hunt, use a power, see results and reset', async t => {
+  const host = await sdk.create(ROOM,entry('Hunter'))
+  const party = [host]
+  t.after(() => Promise.all(party.map(p => p.leave())))
+  for(let i=1;i<6;i++)party.push(await sdk.joinById(host.roomId,entry('Runner '+i)))
+  const frames = new Map()
+  for (const p of party) {
+    p.onMessage('frame', frame => frames.set(p,frame))
+    p.onMessage('sound', () => {})
+  }
+  const guest = party[1]
+  host.send('configure',{killer:'trapper'})
+  host.send('configure',{layout:1})
+  host.send('configure',{minutes:6})
+  await until(()=>party.every(p=>p.state?.minutes===6 && p.state?.layout===1 && p.state.killer==='trapper'))
+  guest.send('configure',{killer:'veil'})
+  guest.send('configure',{minutes:12})
+  for(const p of party)p.send('ready',true)
+  await until(()=>[...host.state.players.values()].every(p=>p.ready))
+  assert.equal(host.state.killer,'trapper')
+  assert.equal(host.state.minutes,6)
+  host.send('start')
+  await until(()=>party.every(p=>p.state.phase==='briefing'))
+  for(const p of party.slice(1))p.send('loaded')
+  await until(()=>[...host.state.players.values()].filter(p=>p.loaded).length===5)
+  assert.equal(host.state.phase,'briefing')
+  host.send('loaded')
+  await until(()=>party.every(p=>frames.get(p)?.countdown>0))
+  await until(()=>party.every(p=>p.state.phase==='playing'),6500)
+  assert.equal(frames.get(host).required,4)
+  assert.equal(frames.get(host).quota,3)
+  assert.equal(frames.get(host).open.length,0)
+  host.send('action','skill')
+  guest.send('move',{x:0,z:1,yaw:0,sprint:true,crouch:false,use:false})
+  await until(()=>frames.get(host).traps.length===1 && frames.get(party[5]).actors.find(a=>a.id===guest.sessionId).z<22)
+  assert.equal(frames.get(guest).traps.length,0)
+  await host.leave()
+  party.shift()
+  await until(()=>party.every(p=>p.state.phase==='results'))
+  assert.equal(JSON.parse(guest.state.results).winner,'survivors')
+  assert.equal(guest.state.host,guest.sessionId)
+  guest.send('returnToLobby')
+  await until(()=>party.every(p=>p.state.phase==='lobby'))
+  assert.ok([...guest.state.players.values()].every(p=>!p.ready && !p.loaded))
+})
 
 test('HTTP health and browser origin policy', async () => {
   const response = await fetch(url + '/health', { headers: { origin } })

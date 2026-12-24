@@ -65,7 +65,11 @@ export class Match {
     const a = this.actors.get(id)
     if (!a || this.result) return
     if (a === this.hunter) this.end('survivors', 'The killer left the grounds.')
-    else if (active(a) || a.life === 'down') a.life = 'lost'
+    else if (active(a) || a.life === 'down') {
+      a.life = 'lost'
+      a.hidden = -1
+      a.light = false
+    }
     this.checkEnd()
   }
 
@@ -98,7 +102,13 @@ export class Match {
       if (item?.kind === 'locker') {
         const occupant = this.survivors.find(p => p.hidden === item.id)
         if (a === this.hunter) {
-          if (occupant) { occupant.hidden = -1; this.harm(occupant); a.attack = 1.4 }
+          if (a.attack > 0) return
+          if (occupant) {
+            if (this.killer === 'veil') a.power = 0
+            occupant.hidden = -1
+            this.harm(occupant)
+            a.attack = 1.45
+          }
         } else if (occupant === a) a.hidden = -1
         else if (!occupant) {
           a.hidden = item.id
