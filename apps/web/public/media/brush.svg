@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="88" viewBox="0 0 512 88" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="red">
+      <stop stop-color="#e33428"/><stop offset=".14" stop-color="#b91917"/>
+      <stop offset=".46" stop-color="#ab1213" stop-opacity=".91"/><stop offset=".81" stop-color="#9a1819" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#ba231a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="brush" color-interpolation-filters="sRGB" x="-5%" y="-30%" width="110%" height="160%">
+      <feTurbulence baseFrequency=".019 .28" seed="9" numOctaves="4" result="fiber"/>
+      <feTurbulence baseFrequency=".48 .42" seed="42" numOctaves="3" result="grain"/>
+      <feComposite in="grain" in2="fiber" operator="arithmetic" k2=".57" k3=".43" result="mix"/>
+      <feColorMatrix in="mix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 3.8 0.22" result="mask"/>
+      <feDisplacementMap in="SourceGraphic" in2="fiber" scale="13" xChannelSelector="R" yChannelSelector="G" result="distorted"/>
+      <feComposite in="distorted" in2="mask" operator="in"/>
+    </filter>
+  </defs>
+  <g filter="url(#brush)" fill="url(#red)">
+    <path d="M9 10L182 8L73 6L343 9L240 11L480 13L411 16L466 19L368 23L507 24L424 33L510 36L420 46L490 48L386 53L504 56L401 61L456 65L379 65L430 68L348 70L452 74L83 77L295 80L16 80L13 76L4 75L7 49L4 42Z"/>
+    <path d="M22 6L200 4L242 7ZM10 83L320 79L112 84ZM63 2L215 3L90 5ZM242 6L414 8L341 11Z"/>
+  </g>
+</svg>

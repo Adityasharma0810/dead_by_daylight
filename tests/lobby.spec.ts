@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test'
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+async function open(page: Page) {
+  await page.goto('/')
+  await expect(page.getByText('Server online')).toBeVisible()
+  await button(page, 'Play').click()
+}
+
+async function submit(page: Page, name: string, pin: string, code?: string) {
+  await button(page, code ? 'Join private room' : 'Create private room').click()
+  await page.getByLabel('Display name').fill(name)
+  if (code) await page.getByLabel('Room code').fill(code.toLowerCase())
+  await page.getByLabel('Room PIN').fill(pin)
+  await button(page, code ? 'Join room' : 'Create room').click()
+}
+
+test('keyboard menu, ambience, quality and motion preferences', async ({page}) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Nightfall' })).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await button(page, 'Settings').click()
+  await page.getByRole('switch', {name: 'Menu motion'}).click()
+  await button(page, 'Low').click()
+  await button(page, 'Mute').click()
+  await page.reload()
+  await button(page, 'Settings').click()
+  await expect(button(page, 'Low')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('switch', {name: 'Menu motion'})).toHaveAttribute('aria-checked', 'false')
+  await button(page, 'Unmute').click()
+  await expect.poll(() => page.locator('audio').evaluate(a => (a as HTMLAudioElement).currentTime)).toBeGreaterThan(0)
+  await button(page, 'Back').click()
+  await button(page, 'Credits').click()
+  await expect(page.getByText('Artwork & sound')).toBeVisible()
+})
+
+test('small screen and local input errors', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 740})
+  await open(page)
+  await submit(page, 'Guest', '', 'abc')
+  await expect(page.getByRole('alert')).toContainText('8-character')
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(360)
+  await page.getByLabel('Room code').fill('AAAA2222')
+  await button(page,'Join room').click()
+  await expect(page.getByRole('alert')).toContainText('Room not found')
+})
+
+test('six pages share a PIN-protected room, roles and readiness, then transfer ownership', async ({browser}) => {
+  // Each page has its own cookie jar, storage and network connection.
+  const pages = await Promise.all(Array.from({length: 7}, () => browser.newPage()))
+  const host = pages[0]!
+  const second = pages[1]!
+  const seventh = pages[6]!
+  const party = pages.slice(0, 6)
+  const failures: string[] = []
+  try {
+    for (const page of pages) page.on('pageerror', err => failures.push(err.message))
+    await Promise.all(pages.map(open))
+    await submit(host, 'Morgan', '7351')
+    const invite = host.getByTestId('code')
+    await expect(invite).toHaveText(/^[A-Z2-9]{8}$/)
+    const code = await invite.innerText()
+    await submit(second, 'Reese', '7777', code)
+    await expect(second.getByRole('alert')).toContainText('Incorrect PIN')
+    await second.getByLabel('Room PIN').fill('7351')
+    await button(second,'Join room').click()
+    await expect(host.getByText('2 / 6')).toBeVisible()
+    await Promise.all(party.slice(2).map((page, i) => submit(page, 'Guest ' + i, '7351', code)))
+    await Promise.all(party.map(async page => {
+      await expect(page.getByText('6 / 6')).toBeVisible()
+      await expect(page.locator('li.killer')).toHaveText(/Morgan/)
+      await expect(page.getByText('survivor', {exact:true})).toHaveCount(5)
+    }))
+    await submit(seventh, 'Extra', '7351', code)
+    await expect(seventh.getByRole('alert')).toContainText('room is full')
+    await expect(second.getByRole('combobox')).toHaveCount(0)
+    await host.getByRole('combobox').selectOption({label:'Reese'})
+    await Promise.all(party.map(page => expect(page.locator('li.killer')).toHaveText(/Reese/)))
+    await Promise.all(party.map(page => button(page, 'Ready').click()))
+    await Promise.all(party.map(page => expect(page.getByText(/6 of 6 ready/)).toBeVisible()))
+    await second.reload()
+    await expect(second.getByTestId('code')).toHaveText(code)
+    await expect(host.getByText(/5 of 6 ready/)).toBeVisible()
+    await button(host, 'Leave room').click()
+    await expect(second.getByRole('combobox')).toBeVisible()
+    await expect(second.getByText('5 / 6')).toBeVisible()
+    await button(second, 'Leave room').click()
+    await expect(party[2]!.getByText('4 / 6')).toBeVisible()
+    await expect(party[2]!.locator('li.killer')).toHaveCount(1)
+    expect(failures).toEqual([])
+  } finally {
+    await Promise.all(pages.map(p => p.close()))
+  }
+})
