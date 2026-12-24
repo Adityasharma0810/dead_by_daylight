@@ -2,100 +2,16 @@ import { useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF, useTexture } from '@react-three/drei'
 import * as T from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { makeFigure } from './figure'
+import { weapon } from './weapon'
+import { Playback, AdaptiveScale, resolutions } from './motion'
 import {
-  active, blocks, direction, distance, elevation, entryFraction, isOpen, type Actor, type Killer,
+  active, blocks, direction, distance, elevation, entryFraction, isOpen, type Killer,
 } from '@nightfall/shared'
 import { useFrameData } from '../network'
 import { usePreferences } from '../preferences'
 import { maps, scenery } from './scenery'
 import { type Controls } from './controls'
-
-type Asset = {scene:T.Group; animations:T.AnimationClip[]}
-
-function makeFigure(source:Asset,killer:boolean,shade:number,grain:T.Texture,shadowMap:T.Texture) {
-  const root=clone(source.scene)
-  const contact=new T.Mesh(new T.PlaneGeometry(2.4,1.7),new T.MeshBasicMaterial({color:0x010506,map:shadowMap,transparent:true,opacity:.95,depthWrite:false}))
-  contact.rotateX(-Math.PI/2)
-  contact.position.y=.024
-  root.add(contact)
-  const mixer=new T.AnimationMixer(root)
-  const actions=new Map(source.animations.map(clip=>[clip.name,mixer.clipAction(clip)]))
-  const scale=killer?1.11:1
-  root.scale.set(scale,scale,scale)
-  root.traverse(obj=>{
-    if(obj instanceof T.SkinnedMesh){
-      obj.castShadow=true
-      obj.frustumCulled=false
-      obj.material=obj.material.clone()
-      obj.material.map=grain
-      obj.material.normalScale?.set(.27,.27)
-      if(!killer)obj.material.color.setHex([0xffffff,0x8dc7ed,0xffc0a9,0xbfd7b1,0xe6c4ff][(shade+5)%5]!)
-      obj.material.color.multiplyScalar(2.8)
-    }
-  })
-  let clip:T.AnimationAction|undefined
-  let placed=false
-  function update(a:Actor,dt:number,yaw:number){
-    const pos=new T.Vector3(a.x,elevation(a.z),a.z)
-    contact.visible=a.z>=-16||a.z<=-22
-    if(!placed || root.position.distanceTo(pos)>2)root.position.copy(pos)
-    else root.position.lerp(pos,1-Math.exp(-19*dt))
-    const delta=-yaw-root.rotation.y
-    root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(placed ? 1-Math.exp(-20*dt):1)
-    placed=true
-    const key = a.life==='down'||a.life==='lost'?'Down':a.life==='escaped'?'Escape':
-      a.attack>.85?'Attack':a.hit>1?'Hit':a.doing==='Escape'&&a.progress>.6?'Escape':
-      a.doing?'Interact':a.crouch?'Crouch':a.sprint?'Run':a.moving?'Walk':'Idle'
-    const next=actions.get(key)!
-    if(next!==clip){
-      clip?.fadeOut(.125)
-      next.reset().fadeIn(.125).play()
-      clip=next
-    }
-    clip.timeScale=a.crouch&&!a.moving?.035:1
-    mixer.update(dt)
-  }
-  return {root,update,dispose(){
-    mixer.stopAllAction()
-    contact.material.dispose()
-    contact.geometry.dispose()
-    root.traverse(obj=>{if(obj instanceof T.SkinnedMesh){obj.skeleton.dispose();obj.material.dispose()}})
-  }}
-}
-
-function weapon(kind:Killer,texture:T.Texture){
-  const root=new T.Group()
-  const rust=new T.MeshStandardMaterial({map:texture,metalness:.46,roughness:.52,color:0x989ca2})
-  const edge=new T.MeshStandardMaterial({color:0xc9c9b9,metalness:.45,roughness:.28})
-  const grip=new T.MeshStandardMaterial({color:0x342622})
-  const blood=new T.MeshStandardMaterial({color:0x640e07,roughness:.34})
-  const length=kind==='veil'?.66:1
-  const width=kind==='riven'?.22:kind==='veil'?.07:.142
-  function part(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
-    const mesh=new T.Mesh(g,m)
-    mesh.position.set(x,y,z)
-    root.add(mesh)
-    return mesh
-  }
-  part(new T.CylinderGeometry(.031,.04,.38,14),grip,0,-.17,0)
-  part(new T.BoxGeometry(.068,.05,.29),rust,0,.004,.026)
-  const blade=new T.BoxGeometry(.037,length,width)
-  const uv=blade.getAttribute('uv')
-  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*width)
-  part(blade,rust,0,.514*length,0)
-  part(new T.BoxGeometry(.038,length,.015),edge,0,.514*length,-width*.5)
-  part(new T.BoxGeometry(.039,length*.45,.018),blood,0,.78*length,width*.46)
-  for(let i=0;i<4;i++)part(new T.CylinderGeometry(.011,.011,.054,8),edge,0,.045+i*.043,.015).rotateZ(Math.PI/2)
-  if(kind!=='veil')for(let i=0;i<17;i++){
-    part(new T.ConeGeometry(.023,.056,4),i%3?edge:blood,0,.22+i*.045,width*.54).rotateX(1.01)
-  }
-  if(kind==='trapper')part(new T.TorusGeometry(.125,.021,6,18,Math.PI),rust,0,.95,-.12).rotateY(Math.PI/2)
-  root.rotation.set(-.7,0,-.16)
-  root.position.set(.39,-.43,-.63)
-  root.scale.setScalar(.8)
-  return root
-}
 
 function rain(count:number){
   const g=new T.BufferGeometry()
@@ -104,23 +20,31 @@ function rain(count:number){
     data[i]=Math.random()*35-17.5
     data[i+1]=Math.random()*15
     data[i+2]=Math.random()*35-17.5
-    data[i+3]=data[i]!+.025
-    data[i+4]=data[i+1]!+.32
+    data[i+3]=data[i]!
+    data[i+4]=data[i+1]!
     data[i+5]=data[i+2]!
   }
-  const p=new T.BufferAttribute(data,3)
-  g.setAttribute('position',p)
-  const lines=new T.LineSegments(g,new T.LineBasicMaterial({color:0xa0c9e2,transparent:true,opacity:.24,depthWrite:false}))
+  g.setAttribute('position',new T.BufferAttribute(data,3))
+  const material=new T.LineBasicMaterial({color:0xa0c9e2,transparent:true,opacity:.27,depthWrite:false})
+  const clock={value:0}
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.fall=clock
+    shader.vertexShader='uniform float fall;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec3 transformed=position;
+      vec2 anchor=modelMatrix[3].xz;
+      transformed.xz=mod(transformed.xz-anchor+17.5,35.)-17.5;
+      transformed.y=mod(transformed.y-fall,15.);
+      vec2 world=transformed.xz+anchor;
+      float outside=max(step(20.,abs(world.x)),step(16.,world.y));
+      transformed.xy+=vec2(.03,.27)*float(gl_VertexID%2)*outside;
+    `)
+  }
+  const lines=new T.LineSegments(g,material)
   lines.frustumCulled=false
-  return {lines,update(dt:number,x:number,z:number){
+  return {lines,update(time:number,x:number,z:number){
     lines.position.set(x,0,z)
     lines.visible=Math.abs(x)>20||z>16
-    if(!lines.visible)return
-    for(let i=0;i<data.length;i+=6){
-      data[i+1]=(data[i+1]!+15-dt*13)%15
-      data[i+4]=data[i+1]!+.32
-    }
-    p.needsUpdate=true
+    clock.value=time*13%15
   }}
 }
 
@@ -128,6 +52,7 @@ function cleanup(group:T.Object3D,preserve:T.Texture[]){
   const disposed=new Set<unknown>()
   group.traverse(obj=>{
     if(!(obj instanceof T.Mesh || obj instanceof T.LineSegments || obj instanceof T.Sprite))return
+    if(obj instanceof T.InstancedMesh)obj.dispose()
     if(!disposed.has(obj.geometry) && !(obj instanceof T.Sprite)){
       obj.geometry.dispose()
       disposed.add(obj.geometry)
@@ -153,12 +78,17 @@ export function Stage({id,kind,controls,loaded}:Props){
   const quality=usePreferences(s=>['Low','Medium','High','Ultra'].indexOf(s.quality))
   const motion=usePreferences(s=>s.motion)
   const shadows=usePreferences(s=>s.shadows)
-  const {scene,camera,gl}=useThree()
+  const {scene,camera,gl,setDpr}=useThree()
   const draw=useRef<((dt:number,time:number)=>void)|null>(null)
 
   useLayoutEffect(()=>{
     const cam=camera as T.PerspectiveCamera
     const world=scenery(textures,quality)
+    const track=new Playback()
+    const scale=new AdaptiveScale(resolutions[usePreferences.getState().quality])
+    const origin=new T.Vector3(),dir=new T.Vector3(),right=new T.Vector3(),desired=new T.Vector3()
+    let arm=1,eyeHeight=0,stride=0,swing=0,tilt=0,lastYaw=0
+    let playerId=''
     const {root}=world
     const environment = new T.HemisphereLight(0xd6eaff,0x819096,1.48)
     root.add(environment)
@@ -189,11 +119,11 @@ export function Stage({id,kind,controls,loaded}:Props){
     const warning=new T.PointLight(0xff371c,9,8,1.7)
     warning.position.set(0,3.16,9)
     if(quality>0)root.add(warning)
-    const blade=weapon(kind,textures[9]!)
+    const blade=weapon(kind,textures[9]!,textures[10]!)
     blade.visible=false
     cam.add(blade)
-    const drops=rain([0,350,770,1300][quality]!)
-    if(quality && motion)root.add(drops.lines)
+    const drops=quality && motion?rain([0,350,770,1300][quality]!):null
+    if(drops)root.add(drops.lines)
     const figures=new Map<string,ReturnType<typeof makeFigure>>()
     const traps=Array.from({length:3},()=>{
       const wire=new T.Mesh(new T.TorusGeometry(.78,.038,6,24),new T.MeshStandardMaterial({color:0x4e3e35,emissive:0x47160c}))
@@ -210,6 +140,11 @@ export function Stage({id,kind,controls,loaded}:Props){
       if(!frame||!view)return
       const user=frame.actors.find(p=>p.id===id)
       if(!user)return
+      const now=performance.now()/1000
+      track.read(frame,now)
+      const settings=usePreferences.getState()
+      const dpr=scale.update(dt,settings.adaptive&&!document.hidden)
+      if(Math.abs(gl.getPixelRatio()-dpr)>.001)setDpr(dpr)
       const observing=user.life==='escaped'||user.life==='lost'
       const me=(observing ? frame.actors.find(a=>a.role==='survivor'&&active(a)&&a.hidden===-1) : user)??user
       const first=me.role==='killer'
@@ -218,49 +153,64 @@ export function Stage({id,kind,controls,loaded}:Props){
       for(const [i,actor] of frame.actors.entries()){
         let obj=figures.get(actor.id)
         if(!obj){
-          obj=makeFigure(actor.role==='killer'?killer:survivor,actor.role==='killer',i-1,textures[15]!,world.glowMap)
+          obj=makeFigure(actor.role==='killer'?killer:survivor,actor.role==='killer',i-1,textures[15]!,world.glowMap,moon.castShadow&&quality===3)
           figures.set(actor.id,obj)
           root.add(obj.root)
         }
-        obj.root.visible=actor.hidden===-1 && actor.life!=='escaped' && actor.life!=='lost' && !(actor===me&&first)
-        if(actor.hidden!==-2)obj.update(actor,dt,actor===me?yaw:actor.yaw)
+        const visible=actor.hidden===-1 && actor.life!=='escaped' && actor.life!=='lost' && distance(actor,me)<36
+        if(actor!==me&&!visible){obj.hide();continue}
+        obj.root.visible=visible && !(actor===me&&first)
+        obj.update(actor,frame.paused?0:dt,actor===me?yaw:actor.yaw,track,actor===user)
       }
       const avatar=figures.get(me.id)!.root
       const f=direction(yaw)
       const base=avatar.position
-      const bob=motion && me.moving?Math.sin(time*(me.sprint?18:12))*.027:0
-      const eye=first?1.81:me.life==='down'?.64:me.crouch?1.13:1.55
-      const origin=new T.Vector3(base.x,base.y+eye+bob,base.z)
-      const dir=new T.Vector3(f.x*Math.cos(pitch),Math.sin(pitch),f.z*Math.cos(pitch))
-      const right=new T.Vector3(-f.z,0,f.x)
+      const change=playerId!==me.id
+      playerId=me.id
+      if(change){lastYaw=yaw;arm=1}
+      const walking=motion&&!frame.paused&&me.moving
+      stride+=dt*(me.sprint?17.8:me.crouch?7:11)
+      swing=T.MathUtils.damp(swing,walking?me.sprint?1:.56:0,12,dt)
+      const bob=Math.sin(stride)*.021*swing
+      const eye=first?1.81:me.life==='down'?.64:me.crouch?1.08:1.55
+      eyeHeight=change?eye:T.MathUtils.damp(eyeHeight,eye,14,dt)
+      origin.set(base.x,base.y+eyeHeight+bob,base.z)
+      dir.set(f.x*Math.cos(pitch),Math.sin(pitch),f.z*Math.cos(pitch))
+      right.set(-f.z,0,f.x)
       cam.position.copy(origin)
       if(!first){
-        const desired=origin.clone().addScaledVector(dir,-2.64).addScaledVector(right,.54)
-        desired.y=Math.min(origin.y+1.32,Math.max(base.y+.36,desired.y+.28))
+        desired.copy(origin).addScaledVector(dir,-2.45).addScaledVector(right,.53)
+        desired.y=Math.min(origin.y+1.32,Math.max(base.y+.36,desired.y+.32))
         desired.y=Math.min(elevation(desired.z)+3.26,Math.max(elevation(desired.z)+.34,desired.y))
         let fraction=1
         for(const b of blocks){
-          if(isOpen(b,frame.open))continue
+          if(Math.abs(origin.x-b.x)>b.w*.5+3 || Math.abs(origin.z-b.z)>b.d*.5+3 || isOpen(b,frame.open))continue
           const t=entryFraction(origin,desired,b,.18)
           if(t<fraction && origin.y+(desired.y-origin.y)*t<elevation(b.z)+b.h+.14)fraction=t
         }
-        cam.position.lerp(desired,Math.max(0,fraction-.018))
-        if(fraction<.31 || me.hidden>=0)avatar.visible=false
+        arm=Math.min(fraction,T.MathUtils.damp(arm,fraction,9,dt))
+        cam.position.lerp(desired,Math.max(0,arm-.018))
+        if(arm<.31 || me.hidden>=0)avatar.visible=false
       }
       cam.rotation.set(pitch,-yaw,motion&&me.hit>1?Math.sin(time*24)*.035:0,'YXZ')
-      const fov=usePreferences.getState().fov+(me.sprint&&motion?5:0)
+      const fov=settings.fov+(me.sprint&&motion?5:0)
       if(Math.abs(cam.fov-fov)>.01){
         cam.fov=T.MathUtils.damp(cam.fov,fov,10,dt)
         cam.updateProjectionMatrix()
       }
-      lamp.visible=me.light&&me.hidden<0
-      lamp.position.copy(origin).addScaledVector(right,.25)
+      // Keep the shader light count constant when toggling the flashlight.
+      lamp.intensity=me.light&&me.hidden<0?62:0
+      lamp.position.copy(origin).addScaledVector(right,.24).addScaledVector(dir,me.crouch?.38:.19)
       lamp.target.position.copy(cam.position).addScaledVector(dir,9)
       blade.visible=first
       if(first){
-        const cut=Math.sin(Math.min(1,Math.max(0,(1.45-me.attack)/.56))*Math.PI)
-        blade.position.set(.38-.68*cut,-.43+bob+.08*cut,-.61)
-        blade.rotation.set(-.65-.93*cut,.22,-.19+1.6*cut)
+        const age=1.45-me.attack+track.age(now)
+        const cut=Math.sin(T.MathUtils.clamp(age/.59,0,1)*Math.PI)
+        const turn=Math.atan2(Math.sin(yaw-lastYaw),Math.cos(yaw-lastYaw))
+        tilt=T.MathUtils.damp(tilt,motion?T.MathUtils.clamp(turn/Math.max(.005,dt)*.019,-.09,.09):0,12,dt)
+        lastYaw=yaw
+        blade.position.set(.38-.68*cut-tilt*.44+Math.cos(stride*.5)*swing*.021,-.43+bob+.08*cut,-.61)
+        blade.rotation.set(-.65-.93*cut+bob,.34+tilt,-.19+1.6*cut-tilt)
       }
       traps.forEach((trap,i)=>{
         const p=frame.traps[i]
@@ -272,12 +222,9 @@ export function Stage({id,kind,controls,loaded}:Props){
       moon.intensity=T.MathUtils.damp(moon.intensity,outside?2.12:.48,4,dt)
       environment.intensity=T.MathUtils.damp(environment.intensity,first?1.05:outside?1.22:.72,4,dt)
       if(scene.fog instanceof T.FogExp2)scene.fog.density=T.MathUtils.damp(scene.fog.density,outside?.038:.026,3,dt)
-      if(quality&&motion)drops.update(dt,me.x,me.z)
+      drops?.update(time,me.x,me.z)
       world.update(frame,time)
-      // Fade shadows at distance without keeping distant characters animated on screen.
-      for(const actor of frame.actors){
-        if(distance(actor,me)>32)figures.get(actor.id)!.root.visible=false
-      }
+      world.cull(cam)
     }
     return ()=>{
       draw.current=null
@@ -290,7 +237,7 @@ export function Stage({id,kind,controls,loaded}:Props){
       lamp.shadow.dispose()
       world.glowMap.dispose()
     }
-  },[scene,camera,gl,quality,motion,shadows,controls,id,kind,loaded,survivor,killer,textures])
+  },[scene,camera,gl,setDpr,quality,motion,shadows,controls,id,kind,loaded,survivor,killer,textures])
   useFrame(({clock},delta)=>draw.current?.(Math.min(.12,delta),clock.elapsedTime))
   return null
 }

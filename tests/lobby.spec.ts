@@ -116,6 +116,9 @@ test('a 3D duel loads both views, accepts actions and ends when the killer leave
   try {
     for(const page of pages){
       page.on('pageerror',e=>errors.push(e.message))
+      page.on('console',message=>{
+        if(message.type()==='error'&&/shader|WebGLProgram/i.test(message.text()))errors.push(message.text())
+      })
       await page.setViewportSize({width:800,height:540})
       await page.goto('/')
       test.skip(!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 unavailable in this browser')
@@ -127,6 +130,8 @@ test('a 3D duel loads both views, accepts actions and ends when the killer leave
     await submit(host,'Jules','')
     const code=await host.getByTestId('code').innerText()
     await submit(guest,'Nora','',code)
+    await expect.poll(()=>host.locator('.hunter-options img').evaluateAll(images=>
+      images.filter(image=>(image as HTMLImageElement).naturalWidth>0).length)).toBe(4)
     await button(host,'The Riven').click()
     await expect(button(guest,'The Riven')).toHaveAttribute('aria-pressed','true')
     await Promise.all(pages.map(page=>button(page,'Ready').click()))
@@ -146,6 +151,14 @@ test('a 3D duel loads both views, accepts actions and ends when the killer leave
     await guest.keyboard.down('w')
     await expect(guest.locator('.clockface')).toContainText('Reception',{timeout:12000})
     await guest.keyboard.up('w')
+    await guest.keyboard.press('Escape')
+    const adaptive=guest.getByRole('switch',{name:'Adaptive resolution'})
+    await expect(adaptive).toHaveAttribute('aria-checked','true')
+    await adaptive.click()
+    await button(guest,'High').click()
+    await expect.poll(()=>guest.locator('.surface canvas').evaluate(c=>(c as HTMLCanvasElement).width)).toBe(800)
+    await button(guest,'Resume').click()
+    await expect(guest.getByTestId('hud')).toBeVisible()
     await host.locator('.surface').click({button:'right'})
     await expect(host.locator('.equipment')).toContainText(/Blood rush.*\ds/)
     await host.keyboard.press('Escape')

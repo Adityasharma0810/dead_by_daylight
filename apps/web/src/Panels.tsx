@@ -58,7 +58,7 @@ function Switch({ label, on, toggle }: { label: string, on: boolean, toggle: () 
 }
 
 export function SettingsPanel() {
-  const { muted, volume, motion, quality, keys, fov, sensitivity, shadows } = usePreferences()
+  const { muted, volume, motion, quality, keys, fov, sensitivity, shadows, adaptive } = usePreferences()
   const [binding,setBinding]=useState<Control>()
   function assign(code:string){
     if(!binding)return
@@ -79,6 +79,7 @@ export function SettingsPanel() {
     <h3>Display</h3>
     <Switch label="Menu motion" on={motion} toggle={() => change({ motion: !motion })} />
     <Switch label="Dynamic shadows" on={shadows} toggle={() => change({shadows:!shadows})}/>
+    <Switch label="Adaptive resolution" on={adaptive} toggle={()=>change({adaptive:!adaptive})}/>
     <div className="setting quality">
       <span>Effects quality</span>
       <div role="group" aria-label="Effects quality">
@@ -100,7 +101,7 @@ export function SettingsPanel() {
         {k}<kbd>{binding===k?'Press a key':keyLabel(keys[k])}</kbd></button>)}
       <button className="back" onClick={()=>{change({keys:defaultKeys});setBinding(undefined)}}>Reset controls</button>
     </details>
-    <p className="subtle">Low disables shadows and rain. Settings are saved on this device.</p>
+    <p className="subtle">Adaptive resolution adjusts 3D detail to keep motion smooth. Low disables shadows and rain.</p>
   </>
 }
 

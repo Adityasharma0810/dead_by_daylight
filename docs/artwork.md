@@ -18,13 +18,22 @@ Use only original material or assets licensed for modification, game use and web
 - Sound generated the original storm ambience. The 30-second MP3 in `apps/web/public/media/storm.mp3` uses the field recording with a loop crossfade and 11 dB gain. Keep masters out of the public directory. Load the loop with an HTML audio element after user interaction.
 - Sound also generated the pursuit music, pulse, footsteps, switch, impact, injury, power, relay and door audio. The browser decodes local MP3 files from `apps/web/public/media/` via Web Audio on entry. Use the exact filenames in `src/game/sound.ts`. Keep effects short with no leading silence and check seams on looping files. Positional cues use distance and stereo pan. Use only original or redistribution-cleared replacements.
 
-## Temporary character art
+## Character art
 
-All five skeletal models are original, early production placeholders. The cast generator is `apps/web/tools/build-cast.mjs`. Run `node apps/web/tools/build-cast.mjs` from the root to rebuild the bundled meshes and clips. This overwrites the five generated GLBs. Disable or update that script before switching to hand-authored models.
+All five skeletal models are original procedural alpha assets. The cast generator is `apps/web/tools/build-cast.mjs`. The face plates and hardware are built in `masks.mjs`. The leg poses in `gait.mjs` use a two-link knee solve and separate stance and swing phases. The generator welds duplicate vertices and packs vertex colors, skin weights and material data into normalized bytes.
+
+From the repository root, regenerate the five GLBs, render four transparent WebP portraits from those rigs and check the rigs with the following PowerShell commands. The generators overwrite the matching files in `apps/web/public/models/`. The portrait script needs Playwright Chromium or installed Chrome. The distributed game already includes the generated files.
+
+```powershell
+node apps/web/tools/build-cast.mjs
+$env:TEST_BROWSER = 'chrome'
+node apps/web/tools/portraits.mjs
+npm.cmd test
+```
 
 1. Put self-contained binary glTF 2.0 files in `apps/web/public/models/`. Use the names `survivor.glb`, `warden.glb`, `riven.glb`, `trapper.glb` and `veil.glb`. Stage loads the survivor and current killer through Drei's useGLTF, clones their rigs with SkeletonUtils and runs an AnimationMixer per actor.
-2. Author in meters, Y up, facing negative Z, origin between feet at ground level. A standing survivor is about 1.84 m tall. Stage scales killers by 1.11. Use a skinned mesh and in-place clips named Idle, Walk, Run, Crouch, Attack, Hit, Interact, Down and Escape. Keep root translation horizontal motion out of the clips. Movement comes from the server.
-3. The temporary outfits use vertex color, a shared worn surface and a tint per survivor. Remove that override in `makeFigure` in `Stage.tsx` when supplying new PBR materials. Update the first-person weapon in the same module separately. Check transitions, silhouette, camera clearance, floor contact and memory with six players.
+2. Author in meters, Y up, facing negative Z, origin between feet at ground level. A standing survivor is about 1.84 m tall. Stage scales killers by 1.11. Use a skinned mesh and in-place clips named Idle, Walk, Run, Crouch, CrouchIdle, Attack, Hit, Interact, Down and Escape. Keep root translation horizontal motion out of the clips. Movement comes from the server.
+3. The outfits use vertex color, a shared worn surface and a tint per survivor. The second UV set stores metalness and roughness. Replace the `dress` shader in `apps/web/src/game/figure.ts` when supplying conventional PBR materials. Update the first-person blade in `weapon.ts` separately. Regenerate the lobby portraits, then check transitions, silhouette, camera clearance, floor contact and memory with six players.
 
 ## Environment
 

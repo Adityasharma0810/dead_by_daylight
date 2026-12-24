@@ -2,7 +2,7 @@
 
 An original, browser-based survival horror project for one killer and up to five survivors. The first location is The Abandoned Sanatorium.
 
-**v0.2.0 · Playable multiplayer alpha.** Gather 2–6 friends in a private room, choose one of four killers and play a full timed round in the sanatorium. The server decides movement, hits, progress and results. The map and animated characters use first-pass art. The game requires a desktop browser with WebGL 2 and a mouse and keyboard.
+**v0.2.0 · Playable multiplayer alpha.** Gather 2–6 friends in a private room, choose one of four killers and play a full timed round in the sanatorium. The server decides movement, hits, progress and results. The map and animated characters use original alpha artwork. The game requires a desktop browser with WebGL 2 and a mouse and keyboard.
 
 ![The running NIGHTFALL main menu](docs/menu.jpg)
 
@@ -43,6 +43,10 @@ The code is an invitation. Anyone with it can join an open seat unless the host 
 ## Playing a round
 
 Both roles use WASD, Shift to sprint, E to interact and Tab to hold up the map. Choose Settings → Customize controls to rebind actions. Try Low with shadows off on slower devices.
+
+**Graphics** — High enables wet tiles, soft pools of light, rain, cached moon shadows and antialiasing. Ultra adds moving shadows and increases pixel density. Medium lowers the render resolution and keeps normal maps. Low drops normal maps, shadows and rain. Antialiasing is chosen when the match canvas opens. Other preset changes apply during the match.
+
+Adaptive resolution is enabled by default. It gradually reduces the 3D resolution when frame rate stays below 50 FPS and restores it after sustained recovery. The HUD stays at native resolution. Turn this off in Settings for a fixed resolution. For a slower laptop, start with Medium and leave adaptive resolution enabled.
 
 **Survivors** start in the courtyard. Toggle crouch with Ctrl for quiet movement and toggle the flashlight with F. Tap E to open or close a door, hide in a locker or climb out. Hold E at gold relay locations on the map, then hold E at the south service gate for 2.5 seconds to escape. Relay progress persists if interrupted. Green squares are one-use medical cabinets. Hold E for three seconds to heal there or to rescue a downed friend. Two hits down a survivor. A teammate has 28 seconds to rescue them while at least one survivor is still standing.
 
@@ -100,7 +104,9 @@ npm.cmd run test:e2e
 | `apps/web/src/Atmosphere.tsx`, `preferences.ts` | Original storm loop, 30 Hz rain and embers, saved Zustand settings |
 | `apps/web/src/network.ts`, `Lobby.tsx` | Colyseus SDK, health and protocol checks, reconnection, snapshots and six slots |
 | `apps/web/src/game/Hunt.tsx`, `controls.ts`, `sound.ts` | Loading, HUD, map, pause, input, spatial effects and chase mix |
-| `apps/web/src/game/Stage.tsx`, `scenery.ts` | Three.js camera, animation, render loop, weather, PBR scenery and lighting |
+| `apps/web/src/game/Stage.tsx`, `motion.ts` | Three.js camera, render loop, snapshot interpolation, frame timing and adaptive resolution |
+| `apps/web/src/game/figure.ts`, `weapon.ts` | Character skinning, animation blending, movement speed and first-person weapon models |
+| `apps/web/src/game/scenery.ts`, `lighting.ts` | PBR environment, ambient shading, wet tiles and instanced lighting effects |
 | `apps/web/tools/build-cast.mjs`, `apps/web/public/` | Character generator and shipped assets |
 | `apps/server/src/index.ts`, `server.ts` | Node entry point, Colyseus router, origin checks, message limits and WebSocket transport |
 | `apps/server/src/PrivateRoom.ts` | Authoritative room membership, PIN validation, role changes, readiness and host migration |
@@ -116,7 +122,7 @@ The root lockfile pins the React 19, Vite 8, Zustand 5, TypeScript 7 and Colyseu
 
 The server generates live-room codes with Node's random integer API and checks for collisions. Public joins are disabled. It accepts create, join-by-ID and reconnect requests. The server caps rooms at six seats and limits WebSocket messages to 50 per client per second with a 4 KiB payload ceiling. A service-wide ceiling of 120 matchmaking requests per minute is sized for a small friend group. Add dedicated per-client abuse controls before wider distribution.
 
-During play the client sends direction, yaw and key states plus discrete action requests. The server expires stale movement after 450 ms, simulates at 30 Hz, and sends filtered snapshots at 15 Hz over Colyseus. Clients smooth transforms between updates. Hit detection uses server time. High latency can delay movement and strikes. This alpha has no rollback or lag compensation.
+During play the client sends direction, yaw and key states plus discrete action requests. The server expires stale movement after 450 ms, simulates at 30 Hz, and sends filtered snapshots at 15 Hz over Colyseus. Clients interpolate remote motion using simulation ticks, with up to 40 ms of velocity projection for the local camera. The server still decides collisions and hits. High latency can delay movement and strikes. This alpha has no rollback or lag compensation.
 
 Clients request a ready state for themselves or a killer reassignment. The server checks payloads and host identity, updates a Colyseus schema, and replicates changes. Reload and temporary network recovery use [Colyseus reconnection](https://docs.colyseus.io/room/reconnection). Rooms are ephemeral and bound to **one Node process**. A restart, deploy or sleep clears them. Do not scale to multiple instances without a shared driver, presence service and a routing plan.
 
@@ -151,7 +157,7 @@ These steps require access to the hosting accounts. Keep credentials out of the 
 | 1 · Foundation | Implemented. Build both apps and verify real browser-to-server communication. |
 | 2 · Lobby | 2–6 ready players, killer assignment, duration and map variant, briefing, asset barrier and countdown. |
 | 3 · Environment | One interconnected map with two initial door layouts, forest, hospital and basement. Improve prop detail and profile on target laptops. |
-| 4 · Characters | Original temporary rigged GLBs, two camera modes, rebindable controls and synchronized movement. Refine rigs, materials and animation. |
+| 4 · Characters | Five original rigged GLBs, distinct masks and gear, speed-matched movement, two camera modes and rebindable controls. |
 | 5 · Gameplay | Four killer powers, relay and gate objectives, downing, rescue, elimination, results and rematches. Balance after group playtests. |
 | 6 · Audio and polish | Positional effects, ambience, chase audio, HUD, four graphics presets. Test on more devices and GPUs. |
 | 7 · Deployment | Publish, test six remote players and measure real-world performance. |

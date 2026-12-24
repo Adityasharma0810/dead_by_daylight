@@ -1,12 +1,13 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { useProgress } from '@react-three/drei'
+import { useGLTF, useProgress } from '@react-three/drei'
 import { Activity, Eye, Flashlight, Map as MapIcon, Skull, Zap } from 'lucide-react'
 import { area, blocks, gate, isOpen, killers, relays, type Actor, type Frame, type Killer } from '@nightfall/shared'
 import { leave, send, useFrameData, useNetwork } from '../network'
 import { usePreferences } from '../preferences'
 import { SettingsPanel } from '../Panels'
 import { Stage } from './Stage'
+import { resolutions } from './motion'
 import { audioFrame, stopAudio } from './sound'
 import { keyLabel, setupControls, type Controls } from './controls'
 import './hunt.css'
@@ -122,6 +123,11 @@ export default function Hunt(){
   const session=useNetwork(s=>s.session)!
   const {lobby,id}=session
   const killer=lobby.players[id]!.role==='killer'
+  // Start both rig fetches while the material set is loading.
+  useEffect(()=>{
+    useGLTF.preload('/models/survivor.glb')
+    useGLTF.preload('/models/'+lobby.killer+'.glb')
+  },[lobby.killer])
   const quality=usePreferences(s=>s.quality)
   const controls=useRef<Controls|null>(null)
   const surface=useRef<HTMLDivElement>(null)
@@ -140,7 +146,7 @@ export default function Hunt(){
   },[playing,killer])
   return <div className="hunt">
     <div className="surface" ref={surface}>
-      <Canvas dpr={{Low:.68,Medium:.84,High:1,Ultra:1.35}[quality]} gl={{powerPreference:'high-performance',antialias:quality==='Ultra'}}
+      <Canvas dpr={resolutions[quality]} gl={{powerPreference:'high-performance',antialias:quality==='High'||quality==='Ultra'}}
         camera={{near:.035,far:100,fov:72}}>
         <Suspense fallback={null}><Stage id={id} kind={lobby.killer} controls={controls} loaded={loaded}/></Suspense>
       </Canvas>

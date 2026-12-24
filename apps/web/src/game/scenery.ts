@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { halos, wetTile } from './lighting'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { blocks, elevation, relays, type Block, type Frame } from '@nightfall/shared'
 
@@ -33,7 +34,12 @@ export function scenery(textures:T.Texture[], quality:number) {
   const lamps: { x:number; y:number; z:number; color:T.Color }[] = []
   const updates: ((frame:Frame,time:number)=>void)[]=[]
   const surfaceMaterials = new Map<Surface,T.Material>()
-  const glowMaterials = new Map<number,T.SpriteMaterial>()
+  const lighting=halos()
+  const {glow}=lighting
+  const upper=new T.Group()
+  root.add(upper)
+  const highBatches=new Map<Surface,T.BufferGeometry[]>()
+  let above=false
   for(const [i,name] of (['wall','floor','soil','rust','brick','plaster'] as const).entries()){
     const [map,normal,arm]=textures.slice(i*3,i*3+3) as [T.Texture,T.Texture,T.Texture]
     map.colorSpace=T.SRGBColorSpace
@@ -47,6 +53,7 @@ export function scenery(textures:T.Texture[], quality:number) {
       normalScale:new T.Vector2(.65,.65),roughness:name==='floor'?.5:.93,metalness:name==='rust'?.52:.02,vertexColors:true,
     }))
   }
+  if(quality>0)wetTile(surfaceMaterials.get('floor') as T.MeshStandardMaterial,textures[15]!)
   surfaceMaterials.set('metal',new T.MeshStandardMaterial({vertexColors:true,roughness:.47,metalness:.42}))
   surfaceMaterials.set('paint',new T.MeshStandardMaterial({vertexColors:true,roughness:.8}))
   surfaceMaterials.set('lit',new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
@@ -66,8 +73,9 @@ export function scenery(textures:T.Texture[], quality:number) {
       colors.push(c.r*shade,c.g*shade,c.b*shade)
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    if(!batches.has(material)) batches.set(material,[])
-    batches.get(material)!.push(g)
+    const bin=above?highBatches:batches
+    if(!bin.has(material)) bin.set(material,[])
+    bin.get(material)!.push(g)
   }
   function box(x:number,y:number,z:number,w:number,h:number,d:number,m:Surface='metal',c=steel,ry=0,rz=0,rx=0) {
     const sub=['wall','plaster','brick','soil','floor'].includes(m)
@@ -75,27 +83,23 @@ export function scenery(textures:T.Texture[], quality:number) {
     batch(g.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x,y,z),m,c)
   }
   function cyl(x:number,y:number,z:number,r:number,h:number,c=steel,axis:'x'|'y'|'z'='y',m:Surface='metal',r2=r){
-    const g=new T.CylinderGeometry(r2,r,h,r<.07?6:14)
+    const g=new T.CylinderGeometry(r2,r,h,r<.07?5:12,1,r<.07&&h>1)
     if(axis==='x')g.rotateZ(Math.PI/2)
     if(axis==='z')g.rotateX(Math.PI/2)
     batch(g.translate(x,y,z),m,c)
-  }
-  function glow(x:number,y:number,z:number,color:number,size:number){
-    if(!glowMaterials.has(color))glowMaterials.set(color,new T.SpriteMaterial({
-      color,map:glowMap,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.58,
-    }))
-    const sprite=new T.Sprite(glowMaterials.get(color))
-    sprite.position.set(x,y,z)
-    sprite.scale.setScalar(size)
-    root.add(sprite)
-    return sprite
   }
   function lamp(x:number,y:number,z:number,color:number,larger=false) {
     const shade=new T.Color(color)
     lamps.push({x,y,z,color:shade.multiplyScalar(larger?3.3:2.1)})
     box(x,y+.09,z,larger?1.65:.38,.12,.38,'metal',dark)
     box(x,y,z,larger?1.51:.29,.1,.24,'lit',color)
-    glow(x,y-.05,z,color,larger?2.8:1.7)
+    const pool=glow(x,y-.09,z,color,larger?4.3:2.05)
+    if(larger)pool.scale.y=2.25
+    if(quality>=2&&larger){
+      const mist=glow(x,y-1.47,z,color,4.7)
+      mist.scale.y=2.84
+      mist.scale.z=-1
+    }
   }
   function sign(text:string,x:number,y:number,z:number,w:number,h:number,flip=false){
     const canvas=document.createElement('canvas')
@@ -129,9 +133,14 @@ export function scenery(textures:T.Texture[], quality:number) {
       for (const v of [.11,1.41,3.65])box(x,y+v,z,w+.068,v===.11?.21:.072,d+.068,'rust',0x736c5c)
     }
   }
-  box(0,-.18,8.5,85,.28,49,'soil',0x858779)
-  box(0,-.101,0,40,.2,32,'floor',0x99aaa9)
-  box(0,3.95,0,40,.2,32,'plaster',0x777e7a)
+  function plane(w:number,d:number,y:number,z:number,step:number,material:Surface,color:number,ceiling=false){
+    const geo=new T.PlaneGeometry(w,d,Math.ceil(w/step),Math.ceil(d/step))
+    geo.rotateX(ceiling?Math.PI/2:-Math.PI/2).translate(0,y,z)
+    batch(geo,material,color)
+  }
+  plane(85,49,-.04,8.5,1.7,'soil',0x89938c)
+  plane(40,32,-.001,0,.46,'floor',0x99aaa9)
+  plane(40,32,3.85,0,1,'plaster',0x777e7a,true)
   box(0,-3.401,-26.5,22,.2,9,'floor',stone)
   box(0,.56,-26.5,22,.2,9,'plaster',stone)
   for(const side of [-1,1]) {
@@ -141,6 +150,7 @@ export function scenery(textures:T.Texture[], quality:number) {
     lamp(side*6,-.06,-25.6,0xff4a28,true)
   }
   // Upper storeys, parapets and a central clock tower.
+  above=true
   box(0,7,0,40.2,6.4,32.1,'brick',0x827e79)
   box(0,10.5,0,41,.84,33,'rust',dark)
   for(const y of [3.96,7.05,10.1])box(0,y,0,40.9,.27,32.8,'plaster',0x8f9594)
@@ -165,10 +175,14 @@ export function scenery(textures:T.Texture[], quality:number) {
     if(warm)glow(x,y,16.56,0xfe7231,2)
   }
   for(const s of [-1,1]){
+    above=true
     for(const x of [4.3,7,9.8,12.6,15.4,18.2]){
       windowBay(s*x,5.56);windowBay(s*x,8.64)
+      above=false
       if(x<12 || x>16)windowBay(s*x,1.96)
+      above=true
     }
+    above=false
     for(const x of [2.46,11.1,16.8,19.65]){
       box(s*x,2,16.36,.63,4,.68,'brick',stone)
       box(s*x,.33,16.36,.84,.66,.83,'plaster',dark)
@@ -224,7 +238,7 @@ export function scenery(textures:T.Texture[], quality:number) {
       const group=new T.Group()
       group.position.set(x,y,z)
       if(!horizontal)group.rotation.y=Math.PI/2
-      const door=new T.Mesh(new T.BoxGeometry(2.38,2.8,.14),new T.MeshStandardMaterial({color:0x524e41,roughness:.68}))
+      const door=new T.Mesh(new T.BoxGeometry(2.38,2.8,.14),new T.MeshStandardMaterial({color:0x9a9389,map:textures[9],roughness:.68}))
       door.position.y=1.4
       group.add(door)
       for(const side of [-1,1]){
@@ -250,7 +264,9 @@ export function scenery(textures:T.Texture[], quality:number) {
     if(kind==='locker'){
       box(x,y+1.15,z,w,2.3,d,'rust',0x58665f)
       for(const s of [-1,1])for(const r of [-1,1]){
-        box(x+s*.33,y+1.13,z+r*.56,.627,2.19,.04,'metal',0x526366)
+        box(x+s*.33,y+1.13,z+r*.56,.627,2.19,.04,'wall',0x657d79)
+        box(x+s*.33,y+1.58,z+r*.59,.216,.085,.019,'metal',steel)
+        box(x+s*.33,y+1.58,z+r*.602,.18,.058,.011,'paint',0x998f78)
         for(let i=0;i<7;i++)box(x+s*.33,y+2-i*.048,z+r*.594,.391,.022,.042,'metal',black())
         box(x+s*.12,y+1.03,z+r*.605,.035,.255,.08,'metal',pale)
       }
@@ -260,24 +276,44 @@ export function scenery(textures:T.Texture[], quality:number) {
       box(x,y+h-.04,z,w,.093,d,'rust',0x885d38)
       if(desk){
         box(x,y+h/2,z,w-.18,h-.07,d-.1,'wall',0x615247)
-        box(x-.6,y+h+.21,z,.57,.425,.39,'paint',pale)
-        box(x-.6,y+h+.21,z+.203,.45,.31,.02,'metal',black())
-        box(x-.5,y+h+.02,z+.34,.53,.04,.24,'metal',dark)
+        // Deep-backed CRT with a recessed lens, vent slots and raised keyboard rows.
+        const px=x-.6,py=y+h
+        box(px,py+.035,z,.34,.07,.29,'metal',dark)
+        box(px,py+.257,z-.091,.427,.318,.494,'plaster',0x9d9583)
+        box(px,py+.265,z+.103,.545,.407,.154,'plaster',pale)
+        box(px,py+.283,z+.181,.463,.313,.022,'metal',dark)
+        box(px,py+.283,z+.194,.432,.283,.01,'metal',0x121b19)
+        for(let j=0;j<7;j++){
+          box(px,py+.284+j*.014,z-.155,.43,.005,.172,'metal',black())
+          box(px-.091+j*.032,py+.084,z+.186,.016,.012,.023,'paint',dark)
+        }
+        box(px+.207,py+.091,z+.188,.018,.012,.011,'lit',0xff5823)
+        box(px+.048,py+.019,z+.377,.527,.031,.173,'metal',dark)
+        for(let row=0;row<4;row++)for(let col=0;col<12;col++){
+          box(px-.17+col*.04,py+.04,z+.321+row*.037,.036,.013,.032,'paint',row===0?steel:pale)
+        }
         for(let i=0;i<9;i++)box(x+random(),y+h+.01+i*.003,z+random()*.5-.2,.28,.004,.37,'paint',pale,random())
       }else{
-        for(const s of [-1,1])for(const r of [-1,1])box(x+s*w*.48,y+h/2,z+r*d*.48,.047,h,.047)
+        for(const s of [-1,1])for(const r of [-1,1])box(x+s*w*.48,y+h/2,z+r*d*.48,.047,h,.047,'rust',0x988e7e)
         for(let i=0;i<4;i++){
-          box(x,y+.18+i*.51,z,w,.06,d)
+          box(x,y+.18+i*.51,z,w,.06,d,'rust',0xb5b2a3)
+          for(const s of [-1,1]){
+            box(x,y+.18+i*.51,z+s*d*.51,w,.045,.018,'metal',dark)
+            box(x+w*.31,y+.18+i*.51,z+s*(d*.51+.014),.18,.038,.014,'paint',0xb5ae94)
+          }
           for(let n=0;n<7;n++){
             const px=x+(random()-.5)*w*.77,pz=z+(random()-.5)*d*.8,py=y+.21+i*.51
             if(n%2){
               const h=.14+random()*.14
-              cyl(px,py+h/2,pz,.076,h,0x4a5856)
-              cyl(px,py+h*.54,pz,.077,.071,0x9c9275)
+              cyl(px,py+h/2,pz,.076,h,0x3c4038)
+              cyl(px,py+h*.54,pz,.077,.071,0xb8aa8c,'y','plaster')
+              cyl(px,py+h*.63,pz,.078,.009,crimson)
               cyl(px,py+h,pz,.048,.057,dark)
             }else{
-              box(px,py+.15,pz,.21,.29,.18,'rust',0xa79378)
-              box(px,py+.2,pz,.14,.054,.184,'paint',0xb1a38e)
+              const angle=(random()-.5)*.54
+              box(px,py+.15,pz,.21,.29,.18,'rust',0xa79378,angle)
+              box(px,py+.215,pz,.14,.072,.184,'plaster',0xb1a38e,angle)
+              box(px,py+.14,pz,.017,.282,.183,'paint',0x7f6b48,angle)
             }
           }
         }
@@ -377,7 +413,8 @@ export function scenery(textures:T.Texture[], quality:number) {
     }
   }
   // Bake local lamp falloff into subdivided surfaces once, leaving a single live point light.
-  for(const [key,parts] of batches){
+  const floorObstacles=blocks.filter(b=>b.kind!=='door'&&b.z>=-16&&b.z<=16)
+  for(const bin of [batches,highBatches])for(const [key,parts] of bin){
     const geo=mergeGeometries(parts)
     if(['wall','floor','brick','plaster','soil'].includes(key)){
       const pos=geo.getAttribute('position'),c=geo.getAttribute('color')
@@ -394,13 +431,24 @@ export function scenery(textures:T.Texture[], quality:number) {
             light.b+=p.color.b*k
           }
         }
+        if(key==='floor'&&z>=-16){
+          let nearest=1.12
+          for(const b of floorObstacles){
+            const dx=Math.abs(x-b.x)-b.w*.5
+            if(dx>=nearest)continue
+            const dz=Math.abs(z-b.z)-b.d*.5
+            if(dz<nearest)nearest=Math.min(nearest,Math.hypot(Math.max(0,dx),Math.max(0,dz)))
+          }
+          light.multiplyScalar(.34+.66*T.MathUtils.smoothstep(nearest,0,1.12))
+        }
         c.setXYZ(i,c.getX(i)*light.r,c.getY(i)*light.g,c.getZ(i)*light.b)
       }
     }
     const mesh=new T.Mesh(geo,surfaceMaterials.get(key))
     mesh.receiveShadow=key!=='shade'
     mesh.castShadow=['wall','rust','brick','paint','metal'].includes(key)
-    root.add(mesh)
+    const group=bin===highBatches?upper:root
+    group.add(mesh)
     for(const part of parts)part.dispose()
   }
   const flicker=new T.PointLight(0xff3b1c,7,7)
@@ -408,7 +456,18 @@ export function scenery(textures:T.Texture[], quality:number) {
   root.add(flicker)
   updates.push((_,t)=>{flicker.intensity=6+Math.sin(t*9)*1.2+(Math.sin(t*15)>.93?-4:0)})
   addForest(root,random,quality)
-  return {root,update:(frame:Frame,time:number)=>{for(const fn of updates)fn(frame,time)},glowMap}
+  const sync=lighting.build(root)
+  sync()
+  function cull(camera:T.Camera){
+    const {x,y,z}=camera.position
+    // The opaque ceiling hides the upper floors from inside the hospital.
+    upper.visible=y>3.8||z>15.7||Math.abs(x)>19.7
+  }
+  function update(frame:Frame,time:number){
+    for(const fn of updates)fn(frame,time)
+    sync()
+  }
+  return {root,update,cull,glowMap}
 }
 
 function addForest(root:T.Group,random:()=>number,quality:number){
