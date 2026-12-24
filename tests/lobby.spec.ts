@@ -79,6 +79,35 @@ test('an interrupted socket rejoins and the new ticket survives a reload', async
   await button(page, 'Leave room').click()
 })
 
+test('two players can start together and return to the same room', async ({page: host, browser}) => {
+  const guest = await browser.newPage()
+  try {
+    await Promise.all([open(host), open(guest)])
+    await submit(host, 'Morgan', '')
+    const code = await host.getByTestId('code').innerText()
+    const start = button(host, 'Start match')
+    await button(host, 'Ready').click()
+    await expect(host.getByText(/At least 2 players required/)).toBeVisible()
+    await expect(start).toBeDisabled()
+    await submit(guest, 'Reese', '', code)
+    await expect(host.getByText('2 / 6')).toBeVisible()
+    await expect(start).toBeDisabled()
+    await expect(button(guest, 'Start match')).toHaveCount(0)
+    await button(guest, 'Ready').click()
+    await start.click()
+    await expect(host.getByText('You are the killer')).toBeVisible()
+    await expect(guest.getByText('You are the survivor')).toBeVisible()
+    await button(host, 'Back to lobby').click()
+    for (const page of [host, guest]) {
+      await expect(page.getByTestId('code')).toHaveText(code)
+      await expect(page.getByText(/0 of 2 ready/)).toBeVisible()
+    }
+    await expect(start).toBeDisabled()
+  } finally {
+    await guest.close()
+  }
+})
+
 test('six pages share a PIN-protected room, roles and readiness, then transfer ownership', async ({browser}) => {
   // Each page has its own cookie jar, storage and network connection.
   const pages = await Promise.all(Array.from({length: 7}, () => browser.newPage()))

@@ -63,6 +63,7 @@ function describeFailure(error: unknown) {
     case 403: return 'Incorrect PIN. Check with the host and try again.'
     case 409: return 'Your game is out of date. Refresh to reconnect.'
     case 422: return 'Another player has that name. Try a different one.'
+    case 423: return 'The group has already started. Join when they return to the lobby.'
     case 429: return 'Too many attempts. Try again in a minute.'
     default: return 'Could not reach the game server. Check your connection and try again.'
   }
@@ -164,6 +165,6 @@ export function leave() {
   void room?.leave()
 }
 
-export function send(type: 'ready' | 'assign', value: boolean | string) {
-  if (active && !useNetwork.getState().session?.reconnecting) active.send(type, value)
+export function send(...args: ['ready', boolean] | ['assign', string] | ['start'] | ['returnToLobby']) {
+  if (active && !useNetwork.getState().session?.reconnecting) active.send(args[0], args[1])
 }

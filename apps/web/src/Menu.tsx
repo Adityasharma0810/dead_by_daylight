@@ -64,6 +64,6 @@ export function Menu({ screen, go }: { screen: 'home' | 'play', go: (page: Scree
         {highlight === index && <ChevronRight className="chevron" strokeWidth={1.6} />}
       </button>)}
     </nav>
-    {!home && <p className="subtle">Invite up to five friends to a private lobby. Matches are still in development.</p>}
+    {!home && <p className="subtle">Start with 2–6 players. This preview includes the lobby and match briefing.</p>}
   </section>
 }

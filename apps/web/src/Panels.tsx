@@ -84,12 +84,12 @@ export function Guide() {
     <h3><UsersRound/> Gather your party</h3>
     <p>Choose Play, create a private room and send the code to up to five friends. Share the PIN separately if you set one.</p>
     <h3><Check/> Ready up</h3>
-    <p>The host can assign the killer. Changing roles clears everyone’s ready status. Select Ready when you’re set.</p>
+    <p>Choose Ready. The host can start with 2–6 players once everyone is ready. Changing the killer clears everyone’s ready status.</p>
     <h3><Crosshair/> Survivors</h3>
     <p>Restore power to the sanatorium, rescue teammates and reach the service gate before time runs out.</p>
     <h3><Skull/> Killer</h3>
     <p>Track the survivors through the wards and stop them from escaping.</p>
-    <p className="subtle">This build ends in the lobby. The hunt and escape are planned for the playable map.</p>
+    <p className="subtle">This preview ends at the match briefing. The 3D map is still in development.</p>
   </div>
 }
 

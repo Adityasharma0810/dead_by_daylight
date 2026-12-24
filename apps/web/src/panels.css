@@ -130,6 +130,24 @@ output { min-width: 50px; text-align: right; font-size: 13px; }
 .role-select select { margin: 0; max-width: 68%; padding: 8px 10px; font-size: 14px; }
 .actions { gap: min(30px,5vw); margin-top: 16px; }
 .actions .primary { flex: 1; justify-content: center; }
+.lobby-actions { gap: 14px; flex-wrap: wrap; }
+.lobby-actions .primary { flex: 1 0 auto; padding-inline: 12px; gap: 7px; }
+.lobby-actions .primary:disabled { background: #262b2f; border-color: #69757d; cursor: not-allowed; }
+.lobby-actions .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 53px;
+  padding: 0 12px;
+  border: var(--rule);
+  color: #98dbb5;
+  text-transform: uppercase;
+  font: 600 18px var(--condensed);
+  letter-spacing: .08em;
+}
+.lobby-actions .secondary:hover { background: #ffffff10; }
+.lobby-actions .back { margin-left: auto; }
 @media (max-width: 550px) {
   .party li { gap: 10px; padding-inline: 8px; }
   .party .back, .invitation button { font-size: 10px; }

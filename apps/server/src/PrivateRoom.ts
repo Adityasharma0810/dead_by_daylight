@@ -3,7 +3,7 @@ import { Room, ServerError, type Client } from '@colyseus/core'
 import { schema, t } from '@colyseus/schema'
 import {
   CODE_ALPHABET, CODE_LENGTH, MAX_PLAYERS, PROTOCOL, RECONNECT_SECONDS,
-  messages, normalizeName, validName, validPin, type Entry,
+  canStartMatch, messages, normalizeName, validName, validPin, type Entry,
 } from '@nightfall/shared'
 
 const Member = schema({
@@ -17,6 +17,7 @@ const Member = schema({
 const Party = schema({
   host: t.string().default(''),
   protected: t.boolean().default(false),
+  phase: t.string().default('lobby'),
   players: t.map(Member),
 }, 'Party')
 
@@ -58,16 +59,32 @@ export class PrivateRoom extends Room<{ state: InstanceType<typeof Party> }> {
     await this.setPrivate(true)
 
     this.onMessage(messages.ready, (client, ready: unknown) => {
+      if (this.state.phase !== 'lobby') return
       const player = this.state.players.get(client.sessionId)
       if (player?.connected && typeof ready === 'boolean') player.ready = ready
     })
 
     this.onMessage(messages.assign, (client, id: unknown) => {
-      if (client.sessionId !== this.state.host || typeof id !== 'string') return
+      if (this.state.phase !== 'lobby' || client.sessionId !== this.state.host || typeof id !== 'string') return
       const next = this.state.players.get(id)
       if (!next?.connected || next.role === 'killer') return
       this.assignKiller(id)
     })
+
+    this.onMessage(messages.start, client => {
+      if (client.sessionId !== this.state.host || this.state.phase !== 'lobby') return
+      if (canStartMatch([...this.state.players.values()])) this.state.phase = 'briefing'
+    })
+
+    this.onMessage(messages.returnToLobby, client => {
+      if (client.sessionId === this.state.host) this.returnToLobby()
+    })
+  }
+
+  private returnToLobby() {
+    if (this.state.phase === 'lobby') return
+    this.state.phase = 'lobby'
+    for (const player of this.state.players.values()) player.ready = false
   }
 
   private assignKiller(id: string) {
@@ -84,6 +101,7 @@ export class PrivateRoom extends Room<{ state: InstanceType<typeof Party> }> {
   }
 
   override onJoin(client: Client) {
+    if (this.state.phase !== 'lobby') throw new ServerError(423, 'Match already started')
     const name: string = client.auth
     for (const player of this.state.players.values()) {
       if (player.name.toLowerCase() === name.toLowerCase()) {
@@ -99,6 +117,7 @@ export class PrivateRoom extends Room<{ state: InstanceType<typeof Party> }> {
   override onDrop(client: Client) {
     const player = this.state.players.get(client.sessionId)
     if (!player || this.closing) return
+    this.returnToLobby()
     player.connected = false
     player.ready = false
     // Colyseus calls onLeave when this reservation expires.
@@ -119,6 +138,7 @@ export class PrivateRoom extends Room<{ state: InstanceType<typeof Party> }> {
     const { players } = this.state
     const departed = players.get(client.sessionId)
     if (!departed) return
+    this.returnToLobby()
     players.delete(departed.id)
     const remaining = Array.from(players.values())
     const next = remaining.find(player => player.connected) ?? remaining[0]

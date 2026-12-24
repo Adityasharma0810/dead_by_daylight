@@ -2,7 +2,7 @@
 
 An original, browser-based survival horror project for one killer and up to five survivors. The first location is The Abandoned Sanatorium.
 
-**v0.1.0 · Private lobby preview.** Create a room, invite friends, assign roles and ready up. The server synchronizes real clients. This build ends at readiness. There is no match start, 3D world, movement or combat yet.
+**v0.1.0 · Private lobby preview.** The host can start with 2–6 players once everyone is connected and ready. The server takes one killer and one to five survivors into a shared match briefing. This preview ends there. The 3D world, movement and combat are still in development.
 
 ![The running NIGHTFALL main menu](docs/menu.jpg)
 
@@ -26,15 +26,16 @@ The development command watches the shared package, the server and the frontend.
 Invoke-RestMethod 'http://127.0.0.1:2567/health'
 ```
 
-Expect service `nightfall`, status `online` and protocol `1`. If the indicator stays offline, check that the server process is running, ports 2567 and 5173 are free, and the browser origin is allowed. The frontend retries while its menu is visible. The server accepts loopback connections by default. A localhost link only works on the machine running the project.
+Expect service `nightfall`, status `online` and protocol `2`. If the indicator stays offline, check that the server process is running, ports 2567 and 5173 are free, and the browser origin is allowed. The frontend retries while its menu is visible. A localhost link only works on the machine running the project.
 
-## Try six players
+## Try 2–6 players
 
 1. Choose **Play → Create private room**. Enter a name and, optionally, a 4–8 digit PIN. Press **Create room**.
-2. Copy the eight-character room code. In five more tabs, open the same frontend URL. Choose **Play → Join private room**. Use a different name in each tab. Enter the code and the PIN if one was set.
-3. Check that every tab shows the same six players. The creator is the first host and killer. The host can choose a different killer. A role change clears all ready flags.
-4. Click **Ready** in each tab. The count should reach **6 of 6 ready**. A seventh tab should get a full-room message.
-5. Refresh one tab. Its session should resume with the same seat and a cleared ready flag. Use **Leave room** on the host to transfer ownership immediately. Closing a tab without leaving reserves its seat for 30 seconds first.
+2. Copy the eight-character room code. Open the same frontend URL in one to five more tabs. Choose **Play → Join private room**. Use a different name in each tab. Enter the code and the PIN if one was set.
+3. The creator is the first host and killer. The host can choose a different killer. A role change clears all ready flags.
+4. Click **Ready** in each tab. Once at least two players have joined and everyone is ready, the host can click **Start match**. Empty slots do not count. A disconnected player must reconnect and ready up again or let their seat expire.
+5. Check each player's role in the briefing. The host can select **Back to lobby** to reset readiness. If anyone leaves or disconnects during the briefing, the room also returns to the lobby.
+6. Use **Leave room** on the host to transfer ownership immediately. Closing a tab without leaving reserves its seat for 30 seconds first.
 
 The code is an invitation. Anyone with it can join an open seat unless the host sets a PIN. Share the PIN separately and never reuse a personal password. Names do not authenticate people. A PIN is held in server memory and excluded from synchronized state. A short-lived reconnection ticket stays in tab storage. Display name and preferences stay in local browser storage.
 
@@ -107,7 +108,7 @@ These are deployment instructions. The repository ships without live service URL
 | Phase | Status and next check |
 | --- | --- |
 | 1 · Foundation | Implemented. Build both apps and verify real browser-to-server communication. |
-| 2 · Lobby | Private rooms, roles, invites and ready status work. Next add match configuration, map selection and host-only launch gated by readiness and loading. |
+| 2 · Lobby | The host can launch a briefing for 2–6 ready players. Next add match configuration, map selection and the transition from briefing to the loaded 3D map. |
 | 3 · Environment | Build The Abandoned Sanatorium with Three.js, React Three Fiber, Drei and Rapier. Measure rendering and load times on target laptops. |
 | 4 · Characters | Add licensed rigged GLBs, animations, cameras, configurable controls and synchronized movement. Test prediction and collision under latency. |
 | 5 · Gameplay | Implement the hunt, objectives, rescues, escape and results. Validate movement, hits, cooldowns and outcomes on the server. |

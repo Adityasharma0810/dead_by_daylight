@@ -1,6 +1,7 @@
 /** Public contract. Never place credentials or server code in this package. */
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 export const ROOM = 'nightfall'
+export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const RECONNECT_SECONDS = 30
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -32,13 +33,23 @@ export interface Player {
 export interface Lobby {
   host: string
   protected: boolean
+  phase: 'lobby' | 'briefing'
   players: Record<string, Player>
 }
 
 export const messages = {
   ready: 'ready',
   assign: 'assign',
+  start: 'start',
+  returnToLobby: 'returnToLobby',
 } as const
+
+export function canStartMatch(players: readonly { connected: boolean, ready: boolean, role: string }[]) {
+  return players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS
+    && players.every(player => player.connected && player.ready)
+    && players.filter(player => player.role === 'killer').length === 1
+    && players.filter(player => player.role === 'survivor').length === players.length - 1
+}
 
 export function normalizeCode(input: string) {
   return input.replace(/[\s-]/g, '').toUpperCase()

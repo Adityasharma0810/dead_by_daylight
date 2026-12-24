@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ColyseusSDK } from '@colyseus/sdk'
 import { createGameServer } from '../apps/server/dist/server.js'
-import { MAX_PLAYERS, PROTOCOL, ROOM, messages, validCode } from '@nightfall/shared'
+import { MAX_PLAYERS, MIN_PLAYERS, PROTOCOL, ROOM, canStartMatch, messages, validCode } from '@nightfall/shared'
 
 const origin = 'https://nightfall.example'
 const server = createGameServer([origin])
@@ -48,6 +48,51 @@ test('only valid invitations enter, PIN stays out of synchronized state', async 
   assert.ok(!JSON.stringify(host.state.toJSON()).includes('8907'))
 })
 
+test('only complete groups of 2–6 with one killer can start', () => {
+  assert.equal(MIN_PLAYERS, 2)
+  assert.equal(MAX_PLAYERS, 6)
+  const killer = { ready: true, connected: true, role: 'killer' }
+  const survivor = { ...killer, role: 'survivor' }
+  for (let count = 1; count <= 7; count++) {
+    const players = [killer, ...Array(count - 1).fill(survivor)]
+    assert.equal(canStartMatch(players), count >= 2 && count <= 6)
+  }
+  assert.equal(canStartMatch([killer, killer]), false)
+  assert.equal(canStartMatch([survivor, survivor]), false)
+  assert.equal(canStartMatch([killer, { ...survivor, connected: false }]), false)
+})
+
+test('only the host can start two ready players and a departure resets the briefing', async t => {
+  const host = await sdk.create(ROOM, entry('Host'))
+  t.after(() => host.leave())
+  host.send(messages.ready, true)
+  await until(() => host.state?.players?.get(host.sessionId)?.ready)
+  host.send(messages.start)
+  // A subsequent ready change can only succeed if the server stayed in the lobby.
+  host.send(messages.ready, false)
+  await until(() => !host.state.players.get(host.sessionId).ready)
+  assert.equal(host.state.phase, 'lobby')
+  const guest = await sdk.joinById(host.roomId, entry('Friend'))
+  t.after(() => guest.leave())
+  host.send(messages.ready, true)
+  host.send(messages.start)
+  await until(() => guest.state?.players?.get(host.sessionId)?.ready)
+  assert.equal(guest.state.phase, 'lobby')
+  guest.send(messages.ready, true)
+  guest.send(messages.start)
+  guest.send(messages.ready, false)
+  guest.send(messages.ready, true)
+  await until(() => host.state.players.get(guest.sessionId)?.ready)
+  assert.equal(host.state.phase, 'lobby')
+  host.send(messages.start)
+  await until(() => host.state.phase === 'briefing' && guest.state.phase === 'briefing')
+  await assert.rejects(sdk.joinById(host.roomId, entry('Late')), { code: 423 })
+  await guest.leave()
+  await until(() => host.state.players.size === 1)
+  assert.equal(host.state.phase, 'lobby')
+  assert.equal(host.state.players.get(host.sessionId).ready, false)
+})
+
 test('six sockets converge, the owner controls roles and the seventh is denied', async t => {
   const clients = []
   t.after(async () => { await Promise.all(clients.map(room => room.leave())) })
@@ -72,6 +117,10 @@ test('six sockets converge, the owner controls roles and the seventh is denied',
   host.send(messages.assign, guest.sessionId)
   await until(() => clients.every(room => room.state.players.get(guest.sessionId).role === 'killer'))
   for (const room of clients) assert.ok([...room.state.players.values()].every(p => !p.ready))
+  for (const room of clients) room.send(messages.ready, true)
+  await until(() => [...host.state.players.values()].every(player => player.ready))
+  host.send(messages.start)
+  await until(() => clients.every(room => room.state.phase === 'briefing'))
   await host.leave()
   await until(() => guest.state.players.size === 5)
   assert.ok(guest.state.players.has(guest.state.host))
