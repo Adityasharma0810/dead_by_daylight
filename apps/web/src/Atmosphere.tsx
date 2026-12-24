@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { usePreferences } from './preferences'
+import { useNetwork } from './network'
 
 /** One transparent layer, capped at 30 Hz. No WebGL context is needed for the menu. */
 function Weather() {
@@ -97,9 +98,10 @@ function Ambience() {
 }
 
 export function Atmosphere() {
+  const inMatch = useNetwork(s=>s.session?.lobby.phase==='playing'||s.session?.lobby.phase==='countdown')
   return <>
     <div className="scene" aria-hidden="true" />
-    <Weather />
+    {!inMatch && <Weather />}
     <Ambience />
   </>
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, Crosshair, DoorOpen, LoaderCircle, Plus, Skull, UsersRound } from 'lucide-react'
-import { MAX_NAME, PROTOCOL, normalizeCode, normalizeName, validCode, validName, validPin } from '@nightfall/shared'
+import { MAX_NAME, PROTOCOL, defaultKeys, type Control, normalizeCode, normalizeName, validCode, validName, validPin } from '@nightfall/shared'
+import { keyLabel } from './game/controls'
 import { change, toggleMute, usePreferences } from './preferences'
 import { enter, useNetwork } from './network'
 
@@ -57,10 +58,19 @@ function Switch({ label, on, toggle }: { label: string, on: boolean, toggle: () 
 }
 
 export function SettingsPanel() {
-  const { muted, volume, motion, quality } = usePreferences()
+  const { muted, volume, motion, quality, keys, fov, sensitivity, shadows } = usePreferences()
+  const [binding,setBinding]=useState<Control>()
+  function assign(code:string){
+    if(!binding)return
+    const swap=(Object.keys(keys) as Control[]).find(k=>keys[k]===code)
+    const updated={...keys,[binding]:code}
+    if(swap && swap!==binding)updated[swap]=keys[binding]
+    change({keys:updated})
+    setBinding(undefined)
+  }
   return <>
     <h3>Sound</h3>
-    <Switch label="Menu ambience" on={!muted && volume > 0} toggle={toggleMute} />
+    <Switch label="Game audio" on={!muted && volume > 0} toggle={toggleMute} />
     <label className="setting">Volume
       <input type="range" aria-label="Volume" min="0" max="100" value={volume}
         onChange={e => change({ volume: Number(e.target.value), muted: false })} />
@@ -68,6 +78,7 @@ export function SettingsPanel() {
     </label>
     <h3>Display</h3>
     <Switch label="Menu motion" on={motion} toggle={() => change({ motion: !motion })} />
+    <Switch label="Dynamic shadows" on={shadows} toggle={() => change({shadows:!shadows})}/>
     <div className="setting quality">
       <span>Effects quality</span>
       <div role="group" aria-label="Effects quality">
@@ -75,7 +86,21 @@ export function SettingsPanel() {
           aria-pressed={quality === level} onClick={() => change({ quality: level })}>{level}</button>)}
       </div>
     </div>
-    <p className="subtle">Quality controls rain and ember density. Preferences are saved on this device.</p>
+    <label className="setting">Field of view<input type="range" min="55" max="95" value={fov}
+      onChange={e=>change({fov:Number(e.target.value)})}/><output>{fov}°</output></label>
+    <label className="setting">Sensitivity<input type="range" min=".2" max="3" step=".1" value={sensitivity}
+      onChange={e=>change({sensitivity:Number(e.target.value)})}/><output>{sensitivity.toFixed(1)}</output></label>
+    <details className="bindings"><summary>Customize controls</summary>
+      <p>Select a control, then press a key or mouse button. Duplicate assignments swap.</p>
+      {(Object.keys(defaultKeys) as Control[]).map(k=><button className="setting" key={k}
+        onClick={()=>{if(binding)assign('Mouse0');else setBinding(k)}}
+        onContextMenu={e=>e.preventDefault()}
+        onMouseDown={e=>{if(binding&&e.button!==0){e.preventDefault();assign('Mouse'+e.button)}}}
+        onKeyDown={e=>{if(binding){e.preventDefault();e.stopPropagation();if(e.code==='Escape')setBinding(undefined);else assign(e.code)}}}>
+        {k}<kbd>{binding===k?'Press a key':keyLabel(keys[k])}</kbd></button>)}
+      <button className="back" onClick={()=>{change({keys:defaultKeys});setBinding(undefined)}}>Reset controls</button>
+    </details>
+    <p className="subtle">Low disables shadows and rain. Settings are saved on this device.</p>
   </>
 }
 
@@ -86,22 +111,22 @@ export function Guide() {
     <h3><Check/> Ready up</h3>
     <p>Choose Ready. The host can start with 2–6 players once everyone is ready. Changing the killer clears everyone’s ready status.</p>
     <h3><Crosshair/> Survivors</h3>
-    <p>Restore power to the sanatorium, rescue teammates and reach the service gate before time runs out.</p>
+    <p>Hold E by a relay to restore power, at a medical cabinet to heal, or by a downed teammate to rescue them. Tap E for doors and lockers. Press F for your light. Hold E at the powered south gate to escape.</p>
     <h3><Skull/> Killer</h3>
-    <p>Track the survivors through the wards and stop them from escaping.</p>
-    <p className="subtle">This preview ends at the match briefing. The 3D map is still in development.</p>
+    <p>Left-click to strike and right-click for your chosen ability. Search lockers with E. Two hits down a survivor. Keep the group below its escape quota until time runs out.</p>
+    <p className="subtle">Enter the grounds after the briefing. Click to capture the mouse. Move with WASD, hold Shift to sprint, tap Ctrl to toggle crouch, hold Tab for the map and press Esc for options. A network match keeps running.</p>
   </div>
 }
 
 export function Credits() {
   return <div className="guide">
     <h3>Nightfall</h3>
-    <p>Original multiplayer survival horror<br/>The Abandoned Sanatorium · Lobby preview</p>
+    <p>Original multiplayer survival horror<br/>The Abandoned Sanatorium</p>
     <h3>Artwork &amp; sound</h3>
-    <p>Title artwork created with OpenAI Image Generation. Forest ambience created with Sound.</p>
+    <p>Title artwork created with OpenAI Image Generation. Music and effects by Sound. Original character rigs. CC0 surfaces by Poly Haven.</p>
     <h3>Typography &amp; icons</h3>
     <p>Barlow Condensed by Jeremy Tribby<br/>Inter by Rasmus Andersson<br/>Icons by Lucide contributors</p>
     <h3>Built with</h3>
-    <p>React, TypeScript, Vite, Zustand and Colyseus</p>
+    <p>React, Three.js, React Three Fiber, Drei, TypeScript, Vite, Zustand, Rapier and Colyseus</p>
   </div>
 }

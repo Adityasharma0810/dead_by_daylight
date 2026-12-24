@@ -13,7 +13,7 @@ const dir = new URL('../public/models/',import.meta.url)
 mkdirSync(dir,{recursive:true})
 for(const kind of ['survivor','warden','riven','trapper','veil']){
   const bad = kind !== 'survivor'
-  const coat = {survivor:0xaa6833,warden:0x382e2b,riven:0x743426,trapper:0x434735,veil:0x3a4352}[kind]
+  const coat = {survivor:0x94613b,warden:0x382e2b,riven:0x743426,trapper:0x434735,veil:0x3a4352}[kind]
   const leather=0x392d26, boot=0x211c1c, black=0x13191c, iron=0x817265, brass=0xb28f53, band=bad?0x75201c:0xd9c69a
   const parts=[], bones=[], poses={}
   function bone(name,parent,x,y,z=0){
@@ -82,17 +82,21 @@ for(const kind of ['survivor','warden','riven','trapper','veil']){
     box(s*.152,1.39,.115,.062,.248,.056,boot,s*-.14)
   }
   if(!bad){
-    box(0,1.254,.19,.32,.426,.156,0x454536)
-    box(0,1.198,.275,.28,.207,.068,0x585446)
-    box(0,1.378,.257,.335,.117,.059,leather)
+    fabric(0,.19,[[1.04,.065,.04],[1.065,.154,.074],[1.14,.177,.093],[1.34,.184,.092],[1.42,.165,.07],[1.47,.042,.018]],0x59523b)
+    box(0,1.198,.275,.28,.207,.068,0x60593f)
+    box(0,1.378,.257,.335,.117,.075,leather)
+    pipe([[-.14,1.39,.246],[-.105,1.472,.21],[0,1.482,.193],[.105,1.472,.21],[.14,1.39,.246]],.015,boot)
+    pipe([[-.113,1.157,.312],[0,1.154,.314],[.114,1.157,.312]],.005,boot)
+    for(let k=0;k<11;k++)box(-.095+k*.019,1.129,.312,.009,.002,.003,band)
     box(0,1.266,.311,.24,.02,.008,band)
     for(const s of [-1,1]){
       box(s*.104,1.33,.298,.029,.16,.018,boot)
       box(s*.104,1.318,.31,.035,.035,.012,iron)
       box(s*.18,1.214,.165,.058,.17,.099,0x465151)
     }
-    box(0,1.385,.294,.081,.024,.011,band)
-    box(0,1.385,.295,.023,.08,.011,band)
+    box(0,1.385,.304,.081,.024,.011,band)
+    box(0,1.385,.305,.023,.08,.011,band)
+    for(const s of [-1,1])pipe([[s*.1,1.08,.314],[s*.135,1.045,.257],[s*.168,.98,.235],[s*.157,.941,.238]],.011,leather)
     box(.16,1.406,-.152,.075,.075,.05,iron)
     oval(.16,1.406,-.18,.027,.027,.013,0xf9e7ae)
   }else{
@@ -104,10 +108,13 @@ for(const kind of ['survivor','warden','riven','trapper','veil']){
   const mask=kind==='veil'?0xa19c8a:kind==='riven'?0x8b3a27:iron
   oval(0,1.62,-.01,.117,.165,.124,black)
   if(!bad || kind==='veil'){
-    oval(0,1.661,.004,.15,.18,.159,coat)
+    fabric(0,0,[[1.464,.194,.174,.036],[1.498,.187,.172,.057],[1.521,.184,.165,.029],
+      [1.54,.164,.159,.042],[1.575,.166,.169,.022],[1.652,.148,.171,.005],
+      [1.741,.144,.158,-.006],[1.793,.117,.129,-.018],[1.83,.07,.079,-.016],[1.842,.002,.002]],coat,.007)
     oval(0,1.638,-.076,.127,.147,.116,black)
     pipe([[-.112,1.536,-.1],[-.129,1.71,-.109],[0,1.807,-.103],[.129,1.71,-.109],[.112,1.536,-.1]],.018,coat)
-    pipe([[0,1.807,-.103],[0,1.827,.032],[0,1.74,.145],[0,1.58,.139]],.005,leather)
+    pipe([[0,1.807,-.103],[0,1.844,.012],[0,1.792,.124],[0,1.73,.164],[0,1.655,.18],[0,1.57,.196]],.004,leather)
+    for(const s of [-1,1])pipe([[s*.139,1.54,.105],[s*.079,1.529,.192],[0,1.507,.227]],.008,coat)
   } else {
     oval(0,1.675,-.01,.142,.164,.151,boot)
     fabric(0,-.013,[[1.68,.148,.16],[1.71,.148,.16]],leather,0)
@@ -142,14 +149,15 @@ for(const kind of ['survivor','warden','riven','trapper','veil']){
     fabric(x,0,[[.09,.081,.09],[.21,.078,.079],[.225,.087,.082]],boot)
     for(let j=0;j<4;j++)box(x,.136+j*.019,-.084,.106,.009,.024,leather,j%2?.16:-.16)
 
-    const a=s*.265
+    const a=s*.245
     joint=bone('Arm'+side,spine,a,.374)
-    oval(a,1.40,0,.092,.107,.108,coat)
-    fabric(a,0,[[1.097,.065,.075],[1.15,.075,.08],[1.176,.071,.078],[1.32,.089,.095],[1.402,.086,.096]],coat)
+    fabric(a,0,[[1.097,.065,.075],[1.121,.084,.095],[1.15,.075,.08],[1.176,.091,.088],[1.21,.083,.084],
+      [1.247,.088,.093],[1.28,.079,.084],[1.32,.089,.095],[1.402,.097,.113],[1.453,.082,.097],[1.49,.038,.066],[1.494,.005,.008]],coat,.006)
     fabric(a,0,[[1.29,.094,.099],[1.322,.096,.101]],band,.001)
     joint=bone('Elbow'+side,joint,0,-.311)
     oval(a,1.107,0,.07,.069,.079,coat)
-    fabric(a,0,[[.821,.061,.06],[.89,.064,.063],[.93,.072,.076],[.96,.066,.073],[1.04,.075,.084],[1.116,.068,.072]],bad?leather:coat)
+    fabric(a,0,[[.821,.061,.06],[.875,.069,.077],[.89,.064,.063],[.93,.072,.076],[.96,.066,.073],[.981,.084,.086],
+      [1.03,.075,.084],[1.064,.085,.089],[1.09,.071,.069],[1.116,.068,.072]],bad?leather:coat,.006)
     fabric(a,0,[[.82,.063,.066],[.866,.066,.067]],boot)
     oval(a,.762,-.01,.054,.088,.061,boot)
     for(let j=0;j<4;j++)oval(a,.707,-.044+j*.024,.035,.046,.014,leather)
@@ -160,6 +168,11 @@ for(const kind of ['survivor','warden','riven','trapper','veil']){
     }
   }
   const geo=mergeGeometries(parts)
+  // Apply the worn cloth grain in rest space to avoid stretching it along thin pieces.
+  for(let i=0;i<geo.attributes.position.count;i++){
+    const p=geo.attributes.position
+    geo.attributes.uv.setXY(i,p.getX(i)*1.8+p.getZ(i)*.94,p.getY(i)*1.8)
+  }
   const mesh=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.66,metalness:bad?.23:.06}))
   mesh.add(hip)
   mesh.updateMatrixWorld()

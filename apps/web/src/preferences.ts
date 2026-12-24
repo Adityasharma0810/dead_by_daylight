@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { defaultKeys } from '@nightfall/shared'
 
 interface Preferences {
   name: string
@@ -7,6 +8,10 @@ interface Preferences {
   muted: boolean
   quality: 'Low' | 'Medium' | 'High' | 'Ultra'
   motion: boolean
+  sensitivity: number
+  fov: number
+  shadows: boolean
+  keys: typeof defaultKeys
 }
 
 export const usePreferences = create<Preferences>()(persist<Preferences>(() => ({
@@ -14,6 +19,10 @@ export const usePreferences = create<Preferences>()(persist<Preferences>(() => (
   volume: 55,
   muted: false,
   quality: 'High',
+  sensitivity: 1,
+  fov: 72,
+  shadows: true,
+  keys: defaultKeys,
   motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 }), { name: 'nightfall.preferences' }))
 

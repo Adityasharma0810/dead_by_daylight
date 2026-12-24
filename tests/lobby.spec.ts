@@ -108,6 +108,58 @@ test('two players can start together and return to the same room', async ({page:
   }
 })
 
+test('a 3D duel loads both views, accepts actions and ends when the killer leaves', async ({page: host,browser})=>{
+  test.setTimeout(110_000)
+  const guest=await browser.newPage()
+  const pages=[host,guest]
+  const errors:string[]=[]
+  try {
+    for(const page of pages){
+      page.on('pageerror',e=>errors.push(e.message))
+      await page.setViewportSize({width:800,height:540})
+      await page.goto('/')
+      test.skip(!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 unavailable in this browser')
+      await button(page,'Settings').click()
+      await button(page,'Low').click()
+      await button(page,'Back').click()
+      await button(page,'Play').click()
+    }
+    await submit(host,'Jules','')
+    const code=await host.getByTestId('code').innerText()
+    await submit(guest,'Nora','',code)
+    await button(host,'The Riven').click()
+    await expect(button(guest,'The Riven')).toHaveAttribute('aria-pressed','true')
+    await Promise.all(pages.map(page=>button(page,'Ready').click()))
+    await button(host,'Start match').click()
+    await Promise.all(pages.map(page=>button(page,'Enter grounds').click()))
+    for(const page of pages){
+      await expect(page.getByTestId('hud')).toBeVisible({timeout:45_000})
+      await expect(page.locator('.hud .veil')).toHaveCount(0,{timeout:15_000})
+      await expect(page.locator('.surface canvas')).toBeVisible()
+    }
+    await expect(guest.locator('.clockface')).toContainText('Courtyard')
+    await guest.keyboard.press('f')
+    await expect(guest.locator('.equipment')).toContainText('Off')
+    await guest.keyboard.down('Tab')
+    await expect(guest.getByRole('img',{name:'Map of the sanatorium'})).toBeVisible()
+    await guest.keyboard.up('Tab')
+    await guest.keyboard.down('w')
+    await expect(guest.locator('.clockface')).toContainText('Reception',{timeout:12000})
+    await guest.keyboard.up('w')
+    await host.locator('.surface').click({button:'right'})
+    await expect(host.locator('.equipment')).toContainText(/Blood rush.*\ds/)
+    await host.keyboard.press('Escape')
+    await button(host,'Leave room').click()
+    await expect(guest.getByRole('heading',{name:'Survivors win'})).toBeVisible()
+    await expect(guest.getByText(/Victory · The Riven/)).toBeVisible()
+    await button(guest,'Back to lobby').click()
+    await expect(guest.getByTestId('code')).toHaveText(code)
+    expect(errors).toEqual([])
+  } finally {
+    await guest.close()
+  }
+})
+
 test('six pages share a PIN-protected room, roles and readiness, then transfer ownership', async ({browser}) => {
   // Each page has its own cookie jar, storage and network connection.
   const pages = await Promise.all(Array.from({length: 7}, () => browser.newPage()))

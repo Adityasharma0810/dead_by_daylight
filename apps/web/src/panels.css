@@ -148,6 +148,30 @@ output { min-width: 50px; text-align: right; font-size: 13px; }
 }
 .lobby-actions .secondary:hover { background: #ffffff10; }
 .lobby-actions .back { margin-left: auto; }
+.lobby-wrap { display: flex; justify-content: space-between; align-items: center; gap: 40px; width: 100%; }
+.loadout { width: min(398px,100%); border-top: 2px solid #bb372a; padding: 25px; background: #070d11e3; box-shadow: 0 15px 80px #0009; }
+.loadout h3:first-child { margin-top: 0; }
+.hunter-options { display: grid; grid-template-columns: 1fr 1.18fr; gap: 6px; }
+.variants { display: flex; gap: 6px; }
+.loadout button {
+  display: flex; gap: 6px; align-items: center; border: var(--rule); padding: 12px 9px;
+  font: 500 18px var(--condensed); background: #ffffff06;
+}
+.loadout button:disabled { cursor: default; opacity: .8; }
+.loadout button:enabled:hover { background: #ffffff20; }
+.loadout button[aria-pressed=true] { background: #8a2119a6; border-color: #e55a4e; opacity: 1; }
+.variants button { flex: 1; justify-content: center; font-size: 16px; letter-spacing: .03em; }
+.loadout h4 { font-size: 14px; font-weight: 550; margin: 18px 0 0; }
+.loadout h4 span { float: right; color: #edb19f; font-size: 12px; }
+.loadout p { margin-top: 7px; font-size: 13px; }
+.scores { margin: 25px 0; }
+.bindings { margin-top: 20px; }
+.bindings summary { cursor: pointer; padding: 9px 0; }
+.bindings button { text-transform: capitalize; min-height: 43px; }
+@media (max-width: 1030px) {
+  .lobby-wrap { flex-direction: column; align-items: start; gap: 20px; }
+  .loadout { width: min(480px,100%); padding: 18px; }
+}
 @media (max-width: 550px) {
   .party li { gap: 10px; padding-inline: 8px; }
   .party .back, .invitation button { font-size: 10px; }

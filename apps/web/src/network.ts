@@ -1,5 +1,6 @@
 import { ColyseusSDK, ErrorCode, type Room } from '@colyseus/sdk'
-import { PROTOCOL, ROOM, type Entry, type Health, type Lobby } from '@nightfall/shared'
+import { PROTOCOL, ROOM, messages, type Action, type Entry, type Frame, type Input, type Health, type Lobby } from '@nightfall/shared'
+import { playCue } from './game/sound'
 import { create } from 'zustand'
 
 export type ServerStatus = 'checking' | 'online' | 'offline' | 'incompatible'
@@ -38,6 +39,7 @@ export const useNetwork = create<Network>(() => ({
 }))
 
 const update = useNetwork.setState
+export const useFrameData = create<{ frame?: Frame }>(() => ({}))
 let active: LiveRoom | undefined
 let pending = 0
 
@@ -86,12 +88,21 @@ function connect(room: LiveRoom) {
     if (active !== room || !room.state?.toJSON) return
     const lobby = room.state.toJSON()
     if (!lobby.players?.[room.sessionId]) return
+    if (lobby.phase === 'lobby') useFrameData.setState({ frame: undefined })
     update({
       busy: false, status: 'online', error: '',
       session: { id: room.sessionId, code: room.roomId, lobby, reconnecting },
     })
   }
 
+  room.onMessage(messages.frame, (frame: Frame) => {
+    if (active === room) useFrameData.setState({frame})
+  })
+  room.onMessage(messages.sound, cue => {
+    if (active !== room) return
+    const actor = useFrameData.getState().frame?.actors.find(p => p.id === room.sessionId)
+    if (actor) playCue(cue.name,actor,cue)
+  })
   room.onStateChange(() => sync(false))
   room.onDrop(() => sync(true))
   room.onReconnect(() => {
@@ -104,6 +115,7 @@ function connect(room: LiveRoom) {
   room.onLeave(() => {
     if (active !== room) return
     active = undefined
+    useFrameData.setState({frame:undefined})
     saveTicket()
     update({ busy: false, session: null, error: 'Connection lost. Join again with your room code.' })
     void checkServer()
@@ -160,11 +172,13 @@ export function leave() {
   ++pending
   const room = active
   active = undefined
+  useFrameData.setState({frame:undefined})
   saveTicket()
   update({ busy: false, session: null, error: '' })
   void room?.leave()
 }
 
-export function send(...args: ['ready', boolean] | ['assign', string] | ['start'] | ['returnToLobby']) {
+export function send(...args: ['ready', boolean] | ['assign', string] | ['start'] | ['returnToLobby']
+  | ['configure', Partial<Pick<Lobby,'minutes' | 'layout' | 'killer'>>] | ['loaded'] | ['move',Input] | ['action',Action]) {
   if (active && !useNetwork.getState().session?.reconnecting) active.send(args[0], args[1])
 }

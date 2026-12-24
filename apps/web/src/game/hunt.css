@@ -1,0 +1,71 @@
+.game:has(.hunt) :is(header,footer,.weather) { display: none; }
+.hunt, .hud, .surface, .veil, .danger, .shutter { position: absolute; inset: 0; }
+.hunt {
+  position: fixed;
+  z-index: 5;
+  background: #070d11;
+  user-select: none;
+  color: #f4f0df;
+  overflow: hidden;
+}
+.hud {
+  pointer-events: none;
+  text-shadow: 0 1px 5px black, 0 1px 12px #000c;
+  background: radial-gradient(ellipse, transparent 46%, #0009 110%),
+    linear-gradient(#03080991, transparent 19%, transparent 76%, #02070994);
+  letter-spacing: .025em;
+  font-size: 13px;
+  --offset: clamp(22px, 3.4vw, 60px);
+}
+.hud h3 { font: 600 22px var(--condensed); margin: 0 0 6px; letter-spacing: .065em; }
+.hud p { font-size: 12px; color: #dddeda; }
+.hud kbd, .bindings kbd { display: inline-grid; border: 1px solid #d9d6c688; background: #1014198a; height: 1.9em; font: 600 12px 'Inter Variable',sans-serif; }
+.danger { box-shadow: inset 0 0 17vh 5vh #af0805b0; }
+.shutter { background: linear-gradient(black 42%,#000a 45%,transparent 45%,transparent 55%,#000a 55%,black 58%); }
+.mission, .clockface, .hud-keys, .equipment, .condition, .prompt, .reticle, .trace, .floorplan { position: absolute; }
+.mission { top: 5%; left: var(--offset); }
+.mission h3 svg { color: #ffd27a; }
+.mission p { margin-bottom: 20px; }
+.member { display: flex; gap: 9px; align-items: center; padding: 6px 0; }
+.member span { margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+.member.injured, .member.down, .trace { color: #ff7860; }
+.member.escaped { color: #a6e6ac; }
+.member.lost { opacity: .55; }
+.clockface { left: 50%; transform: translateX(-50%); top: 4%; font-size: 11px; letter-spacing: .17em; text-transform: uppercase; text-align: center; }
+.clockface time { display: block; font: 500 30px var(--condensed); margin-bottom: 6px; letter-spacing: .08em; }
+.hud-keys { top: 5%; right: var(--offset); display: flex; align-items: center; gap: 8px; }
+.reticle { left: 50%; top: 50%; height: 4px; width: 4px; background: #fffc; box-shadow: 0 0 4px black; border-radius: 50%; }
+.trace, .floorplan { transform: translate(-50%,-50%); }
+.trace { display: grid; justify-items: center; }
+.condition,.equipment { bottom: 6%; min-width: min(15vw,215px); }
+.condition { left: var(--offset); }
+.equipment { right: var(--offset); }
+.equipment>div:not(.meter) { display: flex; gap: 9px; align-items: center; justify-content: flex-end; margin-top: 10px; }
+.meter { background: #e9ded347; height: 3px; margin: 11px 0 5px; overflow: hidden; }
+.meter i { background: #f4e5ca; display: block; height: 100%; transition: width 70ms linear; }
+.equipment .meter i,.loading .meter i { background: #ff4a36; }
+.prompt {
+  left: 50%; bottom: 17%; transform: translateX(-50%);
+  text-align: center; font: 500 20px var(--condensed); letter-spacing: .07em; text-transform: uppercase;
+}
+.prompt kbd { vertical-align: 2px; margin-right: 6px; }
+.prompt:not(:empty) { background: linear-gradient(90deg,transparent,#060c10b0 20% 80%,transparent); padding: 13px 45px; }
+.floorplan { left: 50%; top: 50%; width: min(75vh,65vw); background: #080f13ed; border: var(--rule); padding: 18px; text-align: center; }
+.floorplan>svg { width: 100%; }
+.floorplan b { color: #ffd87c; }
+.floorplan em { color: #97db9c; font-style: normal; }
+.veil { display: grid; place-items: center; background: #060b106b; }
+.veil h2 { margin: 0; font-size: clamp(42px, 7vw, 85px); }
+.veil.loading { background: linear-gradient(#050a0dc9,#080d0ff2), url('/media/sanatorium.webp') center / cover; }
+.loading h2 { font-size: 48px; }
+.loading h2::after { visibility: hidden; }
+.loading p { margin: 14px 0; }
+.options { background: #030709e8; overflow: auto; padding: 24px; }
+.options .panel { margin-block: auto; }
+@media (max-width: 900px) {
+  .hud { font-size: 12px; }
+  .hud h3 { font-size: 17px; }
+  .mission p { margin-bottom: 5px; }
+  .member { padding: 3px 0; }
+  .prompt { font-size: 16px; bottom: 24%; }
+}

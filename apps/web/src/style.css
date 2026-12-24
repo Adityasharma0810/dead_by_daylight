@@ -16,7 +16,7 @@
 }
 
 * { box-sizing: border-box; }
-body, h1, h2, h3, p, ul { margin: 0; }
+body, h1, p, ul { margin: 0; }
 button, input, select { color: inherit; font: inherit; }
 button {
   padding: 0;

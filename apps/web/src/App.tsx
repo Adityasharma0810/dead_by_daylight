@@ -107,7 +107,7 @@ export function App() {
           <kbd>Enter</kbd> Select
         </> : !session ? <><kbd>Esc</kbd> Back</> : <><i/> Private session</>}
       </div>
-      <span className="version">Pre-alpha <b/> v0.1.0</span>
+      <span className="version">Alpha <b/> v0.2.0</span>
     </footer>
   </div>
 }

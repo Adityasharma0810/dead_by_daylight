@@ -1,6 +1,6 @@
 {
   "name": "nightfall",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -20,6 +20,7 @@
     "typecheck": "npm run build:shared && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web && tsc --noEmit -p tests",
     "test": "npm run build:server && node --test tests/*.test.mjs",
     "test:expiry": "npm run build:server && node --test tests/expiry.mjs",
+    "test:escape": "npm run build:server && node --test tests/escape.mjs",
     "test:e2e": "npm run build && playwright test"
   },
   "devDependencies": {

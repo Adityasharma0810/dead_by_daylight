@@ -64,6 +64,6 @@ export function Menu({ screen, go }: { screen: 'home' | 'play', go: (page: Scree
         {highlight === index && <ChevronRight className="chevron" strokeWidth={1.6} />}
       </button>)}
     </nav>
-    {!home && <p className="subtle">Start with 2–6 players. This preview includes the lobby and match briefing.</p>}
+    {!home && <p className="subtle">Private matches for 2–6 players. One killer hunts the survivors through the sanatorium.</p>}
   </section>
 }
