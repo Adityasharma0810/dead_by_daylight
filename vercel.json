@@ -6,15 +6,13 @@
       "runtime": "node",
       "entrypoint": "src/vercel.ts",
       "devCommand": "npm run dev:vercel",
-      "installCommand": "npm --prefix ../.. ci --include=dev",
-      "buildCommand": "npm --prefix ../.. run build:server"
+      "buildCommand": "npm run build -w @nightfall/shared && npm run build -w @nightfall/server"
     },
     "web": {
       "root": "apps/web",
       "framework": "vite",
       "devCommand": "npm run dev:vercel",
-      "installCommand": "npm --prefix ../.. ci --include=dev",
-      "buildCommand": "npm --prefix ../.. run build:web",
+      "buildCommand": "npm run build -w @nightfall/shared && npm run build -w @nightfall/web",
       "outputDirectory": "dist"
     }
   },
